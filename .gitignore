@@ -1,0 +1,6 @@
+node_modules/
+.env
+backend/db/*.sqlite
+backend/db/*.sqlite-shm
+backend/db/*.sqlite-wal
+.DS_Store

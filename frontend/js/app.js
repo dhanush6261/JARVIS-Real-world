@@ -1,0 +1,562 @@
+// js/app.js
+// =============================================================================
+// JARVIS Dashboard — frontend application
+// Talks to the Express/SQLite backend at the same origin.
+// Responsibilities:
+//   • Reactor SVG ring + waveform construction
+//   • Live clock (no API call needed)
+//   • Periodic status polling  (/api/status every 3 s)
+//   • Weather fetch on load    (/api/weather — cached 15 min server-side)
+//   • Command list + click-to-run
+//   • Module list + click-to-toggle
+//   • Quick-access links
+//   • Log panel (initial load + SSE live-stream for new entries)
+//   • Settings fetch (user name)
+//   • Toast notifications
+// =============================================================================
+
+const API = ""; // same origin; change to "http://localhost:3000" during dev if serving frontend separately
+
+// Voice Recognition
+const SpeechRecognition =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
+const recognition = new SpeechRecognition();
+
+recognition.continuous = false;
+recognition.lang = "en-US";
+recognition.interimResults = false;
+
+window.addEventListener("load", () => {
+  recognition.start();
+});
+
+function speak(text) {
+  console.log("JARVIS:", text);
+  
+  try {
+    apiFetch("/api/logs", {
+        method: "POST",
+        body: JSON.stringify({
+            message: text,
+            source: "jarvis"
+        })
+    });
+} catch (err) {
+    console.error(err);
+}
+
+  const utterance = new SpeechSynthesisUtterance(text);
+
+  utterance.rate = 0.95;
+  utterance.pitch = 0.9;
+  utterance.volume = 1;
+
+  const voices = speechSynthesis.getVoices();
+  const englishVoice = voices.find(
+    v => v.lang.includes("en") && v.name.includes("Microsoft")
+  );
+
+  if (englishVoice) {
+    utterance.voice = englishVoice;
+  }
+
+  speechSynthesis.speak(utterance);
+}
+
+/* ─────────────────────────── SVG helpers ─────────────────────────── */
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+function iconUse(id) {
+  const svg = document.createElementNS(NS, "svg");
+  const use = document.createElementNS(NS, "use");
+  use.setAttribute("href", `#i-${id}`);
+  svg.appendChild(use);
+  return svg;
+}
+
+/* ─────────────────────────── Reactor ─────────────────────────── */
+(function buildReactor() {
+  // Tick ring — 24 ticks at radius 246–266 from centre (300,300)
+  const tickGroup = document.getElementById("tickGroup");
+  for (let i = 0; i < 24; i++) {
+    const major = i % 6 === 0;
+    const line = svgEl("line", {
+      x1: "300", y1: (300 - 266).toFixed(1),
+      x2: "300", y2: (300 - (major ? 246 : 256)).toFixed(1),
+      stroke: "#4fd2ff",
+      "stroke-width": major ? "1.6" : "1",
+      opacity: major ? ".8" : ".4",
+      transform: `rotate(${i * 15} 300 300)`,
+    });
+    tickGroup.appendChild(line);
+  }
+
+  // Helper: build a ring of N radial rectangular segments
+  function buildSegRing(groupId, count, r1, r2, colorA, colorB, wFactor) {
+    const group = document.getElementById(groupId);
+    const w = (2 * Math.PI * ((r1 + r2) / 2) / count) * wFactor;
+    for (let i = 0; i < count; i++) {
+      const rect = svgEl("rect", {
+        x: (300 - w / 2).toFixed(1),
+        y: (300 - r2).toFixed(1),
+        width: w.toFixed(1),
+        height: (r2 - r1).toFixed(1),
+        rx: "1.5",
+        fill: i % 2 === 0 ? colorA : colorB,
+        opacity: i % 2 === 0 ? "0.95" : "0.55",
+        transform: `rotate(${i * (360 / count)} 300 300)`,
+      });
+      group.appendChild(rect);
+    }
+  }
+  buildSegRing("segOuterGroup", 16, 206, 246, "#bdf3ff", "#2fa9d6", 0.26);
+  buildSegRing("segInnerGroup", 12, 116, 172, "#eafcff", "#4fd2ff", 0.3);
+})();
+
+/* ─────────────────────────── Waveform ─────────────────────────── */
+(function buildWaveform() {
+  const svg = document.getElementById("waveSvg");
+  const cx = 350, cy = 85, rx = 270, ry = 56;
+  const count = 88;
+
+  // Faint ellipse track
+  svg.appendChild(svgEl("ellipse", {
+    cx, cy, rx, ry, fill: "none", stroke: "#1f6f8f", "stroke-width": "1", opacity: ".4",
+  }));
+
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2;
+    const ex = Math.cos(angle), ey = Math.sin(angle);
+    const px = cx + rx * ex, py = cy + ry * ey;
+    let nx = ex / rx, ny = ey / ry;
+    const nl = Math.hypot(nx, ny) || 1;
+    nx /= nl; ny /= nl;
+    const h = 7 + Math.random() * 13;
+    const line = svgEl("line", {
+      x1: px.toFixed(1), y1: py.toFixed(1),
+      x2: (px + nx * h).toFixed(1), y2: (py + ny * h).toFixed(1),
+      stroke: Math.random() > 0.5 ? "#7fe3ff" : "#2fa9d6",
+      "stroke-width": "2.1",
+      "stroke-linecap": "round",
+      class: "wf-bar",
+    });
+    line.style.transformOrigin = `${px.toFixed(1)}px ${py.toFixed(1)}px`;
+    line.style.animationDuration = (0.6 + Math.random() * 0.9).toFixed(2) + "s";
+    line.style.animationDelay = (Math.random() * 1.2).toFixed(2) + "s";
+    svg.appendChild(line);
+  }
+})();
+
+/* ─────────────────────────── Live Clock ─────────────────────────── */
+const MONTHS = ["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
+const DAYS   = ["SUNDAY","MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY"];
+function pad(n) { return String(n).padStart(2, "0"); }
+
+function tickClock() {
+  const now = new Date();
+  let h = now.getHours();
+  const ampm = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  document.getElementById("timeMain").textContent = `${pad(h)}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  document.getElementById("timeAmPm").textContent = ampm;
+  document.getElementById("dayName").textContent = DAYS[now.getDay()];
+  document.getElementById("fullDate").textContent = `${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+/* ─────────────────────────── Toast ─────────────────────────── */
+let toastWrap = document.querySelector(".toast-wrap");
+if (!toastWrap) {
+  toastWrap = document.createElement("div");
+  toastWrap.className = "toast-wrap";
+  document.body.appendChild(toastWrap);
+}
+function toast(msg, duration = 3000) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  toastWrap.appendChild(el);
+  setTimeout(() => el.remove(), duration);
+}
+
+/* ─────────────────────────── API helpers ─────────────────────────── */
+async function apiFetch(path, opts = {}) {
+  const res = await fetch(API + path, {
+    headers: { "Content-Type": "application/json" },
+    ...opts,
+  });
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  return res.json();
+}
+
+/* ─────────────────────────── Connection indicator ─────────────────────────── */
+const connDot = document.getElementById("connIndicator");
+function setConn(online) {
+  connDot.className = "conn-indicator " + (online ? "online" : "offline");
+  connDot.title = online ? "Backend: connected" : "Backend: unreachable";
+}
+
+/* ─────────────────────────── System Status polling ─────────────────────────── */
+function colorForPct(pct, reverse = false) {
+  if (reverse) {
+    if (pct < 20) return "danger";
+    if (pct < 40) return "warn";
+    return "";
+  }
+  if (pct > 85) return "danger";
+  if (pct > 65) return "warn";
+  return "";
+}
+
+function updateStatusUI(data) {
+  const set = (id, val, cls) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = val;
+    el.className = "value " + (cls || "");
+  };
+  set("cpuVal",  data.cpu  + "%",        colorForPct(data.cpu));
+  set("ramVal",  data.ram  + "%",        colorForPct(data.ram));
+  set("diskVal", data.disk + "%",        colorForPct(data.disk));
+  set("netVal",  data.network === "online" ? "Online" : "Offline", data.network === "online" ? "online" : "danger");
+  set("battVal", data.battery + "%",     colorForPct(data.battery, true));
+  set("tempVal", data.temperature + "°C", colorForPct(data.temperature > 70 ? 90 : data.temperature > 55 ? 70 : 0));
+  document.getElementById("powerVal").textContent = data.power + "%";
+}
+
+async function pollStatus() {
+  try {
+    const data = await apiFetch("/api/status");
+    updateStatusUI(data);
+    setConn(true);
+  } catch {
+    setConn(false);
+  }
+}
+pollStatus();
+setInterval(pollStatus, 3000);
+
+/* ─────────────────────────── Settings (user name) ─────────────────────────── */
+async function loadSettings() {
+  try {
+    const data = await apiFetch("/api/settings");
+    if (data.user_name) {
+      document.getElementById("userName").textContent = data.user_name;
+    }
+  } catch { /* silently fail */ }
+}
+loadSettings();
+
+/* ─────────────────────────── Weather ─────────────────────────── */
+async function loadWeather() {
+  try {
+    const data = await apiFetch("/api/weather");
+    const temp = data.temp != null ? Math.round(data.temp) : "--";
+    document.getElementById("weatherTemp").innerHTML = `${temp}&deg;<span style="font-size:16px;">C</span>`;
+    document.getElementById("weatherDesc").textContent = data.description || "--";
+    document.getElementById("weatherLoc").textContent = data.location || "--";
+  } catch {
+    document.getElementById("weatherDesc").textContent = "Unavailable";
+  }
+}
+loadWeather();
+setInterval(loadWeather, 15 * 60 * 1000); // re-fetch every 15 min
+
+/* ─────────────────────────── Commands ─────────────────────────── */
+async function loadCommands() {
+  try {
+    const cmds = await apiFetch("/api/commands");
+    const list = document.getElementById("commandsList");
+    list.innerHTML = "";
+    cmds.forEach(cmd => {
+      const item = document.createElement("div");
+      item.className = "cmd-item";
+      item.dataset.id = cmd.id;
+
+      const icon = iconUse(cmd.icon);
+      const label = document.createElement("span");
+      label.textContent = cmd.name;
+      const arrow = iconUse("arrow");
+      arrow.classList.add("arrow");
+
+      item.appendChild(icon);
+      item.appendChild(label);
+      item.appendChild(arrow);
+      list.appendChild(item);
+
+      item.addEventListener("click", () => runCommand(cmd.id, item, cmd.name));
+    });
+  } catch {
+    document.getElementById("commandsList").innerHTML = '<div class="cmd-item" style="color:var(--text-faint)">Unavailable</div>';
+  }
+}
+
+async function runCommand(id, el, name) {
+  if (el.classList.contains("running")) return;
+  el.classList.add("running");
+  try {
+    await apiFetch(`/api/commands/${id}/run`, { method: "POST" });
+    toast(`▶ ${name}`);
+  } catch {
+    toast(`⚠ ${name} failed`);
+  } finally {
+    setTimeout(() => el.classList.remove("running"), 700);
+  }
+}
+loadCommands();
+
+/* ─────────────────────────── Modules ─────────────────────────── */
+async function loadModules() {
+  try {
+    const mods = await apiFetch("/api/modules");
+    const list = document.getElementById("modulesList");
+    list.innerHTML = "";
+    mods.forEach(mod => {
+      const wrap = document.createElement("div");
+      wrap.className = "mod-icon" + (mod.active ? "" : " inactive");
+      wrap.dataset.id = mod.id;
+      wrap.title = mod.active ? `${mod.name} — click to deactivate` : `${mod.name} — click to activate`;
+
+      const circle = document.createElement("div");
+      circle.className = "circle";
+      circle.appendChild(iconUse(mod.icon));
+
+      const lbl = document.createElement("span");
+      lbl.className = "lbl";
+      lbl.textContent = mod.name;
+
+      wrap.appendChild(circle);
+      wrap.appendChild(lbl);
+      list.appendChild(wrap);
+
+      wrap.addEventListener("click", () => toggleModule(mod.id, wrap));
+    });
+  } catch { /* silently fail */ }
+}
+
+async function toggleModule(id, el) {
+  try {
+    const updated = await apiFetch(`/api/modules/${id}/toggle`, { method: "POST" });
+    el.classList.toggle("inactive", !updated.active);
+    el.title = updated.active ? `${updated.name} — click to deactivate` : `${updated.name} — click to activate`;
+  } catch {
+    toast("⚠ Module toggle failed");
+  }
+}
+loadModules();
+
+/* ─────────────────────────── Quick Access ─────────────────────────── */
+async function loadQuickAccess() {
+  try {
+    const items = await apiFetch("/api/quick-access");
+    const list = document.getElementById("quickAccessList");
+    list.innerHTML = "";
+    items.forEach(item => {
+      const a = document.createElement("a");
+      a.className = "qa-icon";
+      a.href = item.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+
+      const circle = document.createElement("div");
+      circle.className = "circle";
+      circle.appendChild(iconUse(item.icon));
+
+      const lbl = document.createElement("span");
+      lbl.className = "lbl";
+      lbl.textContent = item.name;
+
+      a.appendChild(circle);
+      a.appendChild(lbl);
+      list.appendChild(a);
+    });
+  } catch { /* silently fail */ }
+}
+loadQuickAccess();
+
+/* ─────────────────────────── Logs ─────────────────────────── */
+const MAX_LOG_ROWS = 20;
+let logEl = document.getElementById("logsList");
+
+function fmtLogTime(isoStr) {
+  const d = new Date(isoStr);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function appendLogRow(entry, animate = false) {
+  const isLive = ["Listening", "Awaiting", "listening", "awaiting"].some(w => entry.message.includes(w));
+  const row = document.createElement("div");
+  row.className = "log-row" + (isLive ? " live" : "") + (animate ? " new" : "");
+
+  const t = document.createElement("span");
+  t.className = "t";
+  t.textContent = fmtLogTime(entry.created_at);
+
+  const m = document.createElement("span");
+  m.className = "m";
+  if (isLive) {
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    m.appendChild(dot);
+  }
+  m.appendChild(document.createTextNode(entry.message));
+
+  row.appendChild(t);
+  row.appendChild(m);
+  logEl.appendChild(row);
+
+  // Keep only the last MAX_LOG_ROWS entries visible
+  while (logEl.children.length > MAX_LOG_ROWS) {
+    logEl.removeChild(logEl.firstChild);
+  }
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+async function loadLogs() {
+  try {
+    const logs = await apiFetch("/api/logs?limit=12");
+    logEl.innerHTML = "";
+    logs.forEach(entry => appendLogRow(entry, false));
+  } catch { /* silently fail */ }
+}
+loadLogs();
+
+/* Live log stream via SSE */
+function connectSSE() {
+  const es = new EventSource(API + "/api/logs/stream");
+  es.onopen = () => setConn(true);
+  es.onmessage = (e) => {
+    try {
+      const payload = JSON.parse(e.data);
+      if (payload.type === "log" && payload.entry) {
+        appendLogRow(payload.entry, true);
+      }
+    } catch { /* ignore malformed frames */ }
+  };
+  es.onerror = () => {
+    setConn(false);
+    es.close();
+    setTimeout(connectSSE, 5000); // reconnect after 5 s
+  };
+}
+connectSSE();
+
+/* ─────────────────────────── Mic button ─────────────────────────── */
+document.getElementById("micBtn").addEventListener("click", () => {
+  recognition.start();
+});
+
+recognition.onstart = () => {
+  console.log("Listening...");
+};
+
+recognition.onresult = async (event) => {
+  const command = event.results[0][0].transcript;
+  const cmd = command.toLowerCase();
+
+  if (cmd.includes("go to sleep")) {
+    sleepMode = true;
+    speak("Going to sleep sir");
+    return;
+}
+
+if (sleepMode) {
+
+    if (cmd.includes("wake up")) {
+        sleepMode = false;
+        speak("I am awake sir");
+    }
+
+    return;
+}
+
+if (cmd.includes("hey jarvis")) {
+  jarvisAwake = true;
+  speak("Yes Dhanush, how can I help you?");
+  return;
+}
+
+if (cmd.includes("open chat gpt") || cmd.includes("open chatgpt")) {
+  speak("Opening ChatGPT sir.");
+  window.open("https://chatgpt.com", "_blank");
+  return;
+}
+
+if (cmd.includes("open google")) {
+  speak("Opening Google sir.");
+  window.open("https://google.com", "_blank");
+  jarvisAwake = false;
+}
+
+if (cmd.includes("open youtube")) {
+  speak("Opening YouTube sir.");
+  window.open("https://youtube.com", "_blank");
+  jarvisAwake = false;
+}
+
+  console.log("You said:", command);
+
+  try {
+    await apiFetch("/api/logs", {
+      method: "POST",
+      body: JSON.stringify({
+        message: `Voice Command: ${command}`,
+        source: "user",
+      }),
+    });
+  } catch (err) {
+    console.error(err);
+  }
+};
+
+recognition.onerror = (event) => {
+  console.error("Speech Recognition Error:", event.error);
+};
+
+let micEnabled = true;
+let sleepMode = false;
+let jarvisAwake = false;
+
+const micToggleBtn = document.getElementById("micToggleBtn");
+
+micToggleBtn.addEventListener("click", () => {
+
+    if (micEnabled) {
+        micEnabled = false;
+        recognition.stop();
+
+        console.log("Mic turned OFF");
+
+        micToggleBtn.innerText = "🔇";
+        micToggleBtn.classList.add("off");
+    }
+     else {
+        micEnabled = true;
+        recognition.start();
+
+        micToggleBtn.innerText = "🎤";
+        micToggleBtn.classList.remove("off");
+    }
+
+});
+
+recognition.onend = () => {
+
+    if (!micEnabled) {
+        console.log("Mic disabled");
+        return;
+    }
+
+    console.log("Restarting listening...");
+
+    setTimeout(() => {
+        recognition.start();
+    }, 500);
+
+};
