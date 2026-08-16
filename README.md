@@ -3,7 +3,7 @@
 A cinematic JARVIS-style AI command dashboard built with  
 **Node.js + Express** backend · **SQLite** database (via Node's built-in `node:sqlite`) · **Vanilla JS + CSS** frontend.
 
----
+---  local ollama interface
 
 ## Quick Start
 
