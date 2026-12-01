@@ -1,0 +1,37 @@
+# JARVIS CPU-First Development TODO
+
+## Operating constraints
+
+- Target the current Windows laptop first: Intel Core i5-1135G7 (4 cores / 8 threads), 12 GB RAM, Intel Iris Xe integrated graphics.
+- Support CPU-only operation with one quantized 1B-3B local model loaded at a time.
+- Keep cloud providers optional and disabled by default.
+- Run agents sequentially in Lightweight Mode.
+- Never enable microphone, camera, screen capture, browser actions, Windows actions, or external communication without visible state and explicit user approval.
+
+## Immediate MVP
+
+- [ ] T01 Establish a reproducible runtime baseline and memory budget.
+- [ ] T02 Define the threat model, permission matrix, and sensitive-action approval rules.
+- [ ] T03 Add secure configuration, redacted audit logs, and retention controls.
+- [ ] T04 Build the lightweight, secure Electron shell.
+- [ ] T06 Expose a narrow, typed Electron IPC gateway.
+- [ ] T08 Add an Ollama-first provider gateway; cloud integrations stay disabled.
+- [ ] T09 Implement streaming local conversational Q&A.
+- [ ] T10 Add Eco, Standard, and Cloud-Assisted performance modes.
+- [ ] T11 Replace automatic microphone start with explicit push-to-talk consent.
+- [ ] T15 Add privacy-controlled short-term and persistent memory.
+- [ ] T18 Implement a sequential, cancellable task planner and executor.
+- [ ] T22 Enforce per-task resource budgets and permissions.
+- [ ] T24 Add a visible, approval-gated browser task workspace.
+- [ ] T32 Drive the HUD from real task, model, and system state.
+- [ ] T34 Establish automated tests, linting, and CI checks.
+- [ ] T35 Validate low-RAM responsiveness and graceful degradation.
+
+## Deferred until the lightweight MVP is proven
+
+- [ ] Continuous wake-word listening and Telugu packs.
+- [ ] Parallel multi-agent work.
+- [ ] Local vision models and advanced multimodal processing.
+- [ ] Broad Windows automation.
+- [ ] Proactive assistance beyond user-approved reminders.
+- [ ] Larger local models and GPU-specific acceleration.
