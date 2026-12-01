@@ -9,6 +9,7 @@ async function run() {
   try {
     const { port } = server.address();
     const baseUrl = `http://127.0.0.1:${port}`;
+    assert.equal(server.address().address, "127.0.0.1");
 
     const healthResponse = await fetch(`${baseUrl}/api/health`);
     assert.equal(healthResponse.status, 200);
@@ -22,6 +23,26 @@ async function run() {
     assert.equal(typeof status.ram, "number");
     assert.ok(["connected", "unavailable"].includes(status.network));
     assert.ok(status.updatedAt);
+
+    const logsResponse = await fetch(`${baseUrl}/api/logs?limit=-1`);
+    assert.equal(logsResponse.status, 200);
+    assert.ok((await logsResponse.json()).length <= 200);
+
+    const invalidSettingsResponse = await fetch(`${baseUrl}/api/settings`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ latitude: 200 }),
+    });
+    assert.equal(invalidSettingsResponse.status, 400);
+
+    const oversizedLogResponse = await fetch(`${baseUrl}/api/logs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "x".repeat(33 * 1024) }),
+    });
+    assert.equal(oversizedLogResponse.status, 413);
+
+    assert.equal(healthResponse.headers.get("x-frame-options"), "DENY");
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

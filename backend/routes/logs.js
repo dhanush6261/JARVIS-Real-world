@@ -6,7 +6,10 @@ const { addLog } = require("../services/logger");
 const { subscribe } = require("../services/eventBus");
 
 router.get("/", (req, res) => {
-  const limit = Math.min(Number(req.query.limit) || 20, 200);
+  const requestedLimit = Number(req.query.limit);
+  const limit = Number.isInteger(requestedLimit)
+    ? Math.max(1, Math.min(requestedLimit, 200))
+    : 20;
   const rows = db
     .prepare("SELECT * FROM logs ORDER BY id DESC LIMIT ?")
     .all(limit);
@@ -17,6 +20,9 @@ router.post("/", (req, res) => {
   const { message, source } = req.body || {};
   if (!message || typeof message !== "string") {
     return res.status(400).json({ error: "message is required" });
+  }
+  if (source !== undefined && (typeof source !== "string" || source.length > 40)) {
+    return res.status(400).json({ error: "source must be a string up to 40 characters" });
   }
   const entry = addLog(message.slice(0, 300), source || "client");
   res.status(201).json(entry);
@@ -29,6 +35,7 @@ router.get("/stream", (req, res) => {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache",
     Connection: "keep-alive",
+    "X-Accel-Buffering": "no",
   });
   res.write(`data: ${JSON.stringify({ type: "connected" })}\n\n`);
   subscribe(res);
