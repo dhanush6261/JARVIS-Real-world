@@ -2,7 +2,6 @@
 require("dotenv").config();
 const path = require("path");
 const express = require("express");
-const cors = require("cors");
 
 const db = require("./db/database"); // ensures schema + seed run on boot
 const { addLog } = require("./services/logger");
@@ -16,11 +15,43 @@ const weatherRoute = require("./routes/weather");
 const settingsRoute = require("./routes/settings");
 
 const PORT = process.env.PORT || 3000;
+const HOST = "127.0.0.1";
 const FRONTEND_DIR = path.join(__dirname, "..", "frontend");
+
+function isLoopbackRequest(req) {
+  const address = req.socket.remoteAddress;
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+}
+
+function setSecurityHeaders(req, res, next) {
+  res.set({
+    "Content-Security-Policy": [
+      "default-src 'self'",
+      "connect-src 'self' https://api.open-meteo.com",
+      "font-src 'self' https://fonts.gstatic.com",
+      "img-src 'self' data:",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "frame-ancestors 'none'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    ].join("; "),
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+  });
+  next();
+}
 
 function createApp() {
   const app = express();
-  app.use(cors());
+  app.disable("x-powered-by");
+  app.use(setSecurityHeaders);
+  app.use((req, res, next) => {
+    if (!isLoopbackRequest(req)) {
+      return res.status(403).json({ error: "local requests only" });
+    }
+    next();
+  });
   app.use(express.json({ limit: "32kb" }));
 
   app.use("/api/status", statusRoute);
@@ -45,6 +76,12 @@ function createApp() {
 
   app.use((req, res) => res.status(404).json({ error: "Not found" }));
   app.use((err, req, res, next) => {
+    if (err.type === "entity.too.large") {
+      return res.status(413).json({ error: "request body too large" });
+    }
+    if (err instanceof SyntaxError && "body" in err) {
+      return res.status(400).json({ error: "invalid JSON" });
+    }
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
   });
@@ -52,11 +89,11 @@ function createApp() {
   return app;
 }
 
-function startServer({ port = PORT, ambientLogs = true } = {}) {
-  const server = createApp().listen(port, () => {
+function startServer({ port = PORT, host = HOST, ambientLogs = true } = {}) {
+  const server = createApp().listen(port, host, () => {
     const address = server.address();
     const activePort = typeof address === "object" && address ? address.port : port;
-    console.log(`[jarvis] backend listening on http://localhost:${activePort}`);
+    console.log(`[jarvis] backend listening on http://${host}:${activePort}`);
     addLog("Server restarted", "system");
   });
 

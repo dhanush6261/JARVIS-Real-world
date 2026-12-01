@@ -93,3 +93,9 @@ Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware 
 - Added a repeatable health/status smoke test and a 32 KB JSON request limit.
 - Replaced simulated network and unsupported-sensor values with explicit `connected`, `unavailable`, or `null` status values.
 - Applied dependency remediations and verified `npm audit` reports zero known vulnerabilities.
+
+## T02 completion notes
+
+- Bound the dashboard API to loopback by default and reject non-loopback requests.
+- Removed permissive CORS, added baseline browser security headers, and documented the permission matrix.
+- Validated dashboard settings, bounded log retrieval, and removed upstream error details from weather responses.

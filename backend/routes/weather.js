@@ -43,7 +43,7 @@ function getSetting(key, fallback) {
 }
 
 async function fetchLiveWeather(lat, lon) {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code`;
   const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
   if (!res.ok) throw new Error(`Open-Meteo responded ${res.status}`);
   const data = await res.json();
@@ -102,10 +102,10 @@ router.get("/", async (req, res) => {
         location: cached.location,
         source: "stale-cache",
         fetchedAt: cached.fetched_at,
-        error: err.message,
+        error: "weather refresh failed",
       });
     }
-    res.status(502).json({ error: "weather unavailable", detail: err.message });
+    res.status(502).json({ error: "weather unavailable" });
   }
 });
 
