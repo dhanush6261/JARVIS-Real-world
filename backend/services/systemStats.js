@@ -1,11 +1,8 @@
 // services/systemStats.js
 // -----------------------------------------------------------------------------
-// CPU and RAM figures are read from the real operating system via Node's
-// built-in `os` module. Disk usage, battery and temperature aren't reliably
-// available cross-platform without native bindings, so those are persisted in
-// SQLite and "drift" by a small random amount on each read, which keeps them
-// stable across requests (and across server restarts) instead of being
-// re-randomized every poll.
+// CPU, memory, disk, battery, and temperature figures are read from the
+// operating system. A missing or unsupported sensor is reported as null rather
+// than a simulated value so the HUD never presents fake system data as real.
 // -----------------------------------------------------------------------------
 
 const os = require("os");
@@ -17,21 +14,45 @@ function ramUsagePercent() {
   return Math.round(((total - free) / total) * 100);
 }
 
+function roundedNumber(value) {
+  return Number.isFinite(value) ? Math.round(value) : null;
+}
+
+function networkStatus() {
+  const interfaces = Object.values(os.networkInterfaces()).flat();
+  const hasExternalInterface = interfaces.some(
+    (iface) => iface && !iface.internal && (iface.family === "IPv4" || iface.family === "IPv6")
+  );
+  return hasExternalInterface ? "connected" : "unavailable";
+}
+
+async function readMetric(read, fallback = null) {
+  try {
+    return await read();
+  } catch {
+    return fallback;
+  }
+}
+
 async function getFullStatus() {
-  const cpu = await si.currentLoad();
-  const battery = await si.battery();
-  const temp = await si.cpuTemperature();
-  const disks = await si.fsSize();
+  const [cpu, battery, temp, disks] = await Promise.all([
+    readMetric(() => si.currentLoad()),
+    readMetric(() => si.battery()),
+    readMetric(() => si.cpuTemperature()),
+    readMetric(() => si.fsSize(), []),
+  ]);
+  const primaryDisk = disks.find((disk) => Number.isFinite(disk.use));
+  const hasBattery = battery?.hasBattery === true;
 
   return {
-    cpu: Math.round(cpu.currentLoad),
+    cpu: roundedNumber(cpu?.currentLoad),
     ram: ramUsagePercent(),
-    disk: disks.length ? Math.round(disks[0].use) : 0,
-    network: "online",
-    battery: battery.hasBattery ? battery.percent : 100,
-    temperature: temp.main || 0,
-    power: battery.hasBattery ? battery.percent : 100,
-    updatedAt: new Date().toISOString()
+    disk: roundedNumber(primaryDisk?.use),
+    network: networkStatus(),
+    battery: hasBattery ? roundedNumber(battery.percent) : null,
+    temperature: roundedNumber(temp?.main),
+    power: hasBattery ? roundedNumber(battery.percent) : null,
+    updatedAt: new Date().toISOString(),
   };
 }
 

@@ -10,7 +10,7 @@
 
 ## Immediate MVP
 
-- [ ] T01 Establish a reproducible runtime baseline and memory budget.
+- [x] T01 Establish a reproducible runtime baseline and memory budget.
 - [ ] T02 Define the threat model, permission matrix, and sensitive-action approval rules.
 - [ ] T03 Add secure configuration, redacted audit logs, and retention controls.
 - [ ] T04 Build the lightweight, secure Electron shell.

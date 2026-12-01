@@ -221,13 +221,16 @@ function updateStatusUI(data) {
     el.textContent = val;
     el.className = "value " + (cls || "");
   };
-  set("cpuVal",  data.cpu  + "%",        colorForPct(data.cpu));
-  set("ramVal",  data.ram  + "%",        colorForPct(data.ram));
-  set("diskVal", data.disk + "%",        colorForPct(data.disk));
-  set("netVal",  data.network === "online" ? "Online" : "Offline", data.network === "online" ? "online" : "danger");
-  set("battVal", data.battery + "%",     colorForPct(data.battery, true));
-  set("tempVal", data.temperature + "°C", colorForPct(data.temperature > 70 ? 90 : data.temperature > 55 ? 70 : 0));
-  document.getElementById("powerVal").textContent = data.power + "%";
+  const hasNumber = (value) => Number.isFinite(value);
+  const percent = (value) => hasNumber(value) ? value + "%" : "N/A";
+  set("cpuVal", percent(data.cpu), hasNumber(data.cpu) ? colorForPct(data.cpu) : "");
+  set("ramVal", percent(data.ram), hasNumber(data.ram) ? colorForPct(data.ram) : "");
+  set("diskVal", percent(data.disk), hasNumber(data.disk) ? colorForPct(data.disk) : "");
+  const connected = data.network === "connected";
+  set("netVal", connected ? "Connected" : "Unavailable", connected ? "online" : "");
+  set("battVal", percent(data.battery), hasNumber(data.battery) ? colorForPct(data.battery, true) : "");
+  set("tempVal", hasNumber(data.temperature) ? data.temperature + "°C" : "N/A", hasNumber(data.temperature) ? colorForPct(data.temperature > 70 ? 90 : data.temperature > 55 ? 70 : 0) : "");
+  document.getElementById("powerVal").textContent = percent(data.power);
 }
 
 async function pollStatus() {
