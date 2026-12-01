@@ -86,3 +86,10 @@
 5. Testing and lightweight release candidate: 2-3 weeks.
 
 Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware capabilities remain optional later phases.
+
+## T01 completion notes
+
+- Declared and pinned the system-information dependency already used by the backend.
+- Added a repeatable health/status smoke test and a 32 KB JSON request limit.
+- Replaced simulated network and unsupported-sensor values with explicit `connected`, `unavailable`, or `null` status values.
+- Applied dependency remediations and verified `npm audit` reports zero known vulnerabilities.

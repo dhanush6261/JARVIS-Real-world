@@ -15,48 +15,65 @@ const quickAccessRoute = require("./routes/quickAccess");
 const weatherRoute = require("./routes/weather");
 const settingsRoute = require("./routes/settings");
 
-const app = express();
 const PORT = process.env.PORT || 3000;
 const FRONTEND_DIR = path.join(__dirname, "..", "frontend");
 
-app.use(cors());
-app.use(express.json());
+function createApp() {
+  const app = express();
+  app.use(cors());
+  app.use(express.json({ limit: "32kb" }));
 
-app.use("/api/status", statusRoute);
-app.use("/api/commands", commandsRoute);
-app.use("/api/logs", logsRoute);
-app.use("/api/modules", modulesRoute);
-app.use("/api/quick-access", quickAccessRoute);
-app.use("/api/weather", weatherRoute);
-app.use("/api/settings", settingsRoute);
+  app.use("/api/status", statusRoute);
+  app.use("/api/commands", commandsRoute);
+  app.use("/api/logs", logsRoute);
+  app.use("/api/modules", modulesRoute);
+  app.use("/api/quick-access", quickAccessRoute);
+  app.use("/api/weather", weatherRoute);
+  app.use("/api/settings", settingsRoute);
 
-app.get("/api/health", (req, res) => {
-  res.json({ ok: true, time: new Date().toISOString() });
-});
+  app.get("/api/health", (req, res) => {
+    res.json({ ok: true, service: "jarvis-backend", time: new Date().toISOString() });
+  });
 
-// Serve the static frontend (index.html, css, js) from the same server so the
-// whole app is a single `npm start` away from running.
-app.use(express.static(FRONTEND_DIR));
-app.get("*", (req, res, next) => {
-  if (req.path.startsWith("/api/")) return next();
-  res.sendFile(path.join(FRONTEND_DIR, "index.html"));
-});
+  // Serve the static frontend (index.html, css, js) from the same server so the
+  // whole app is a single `npm start` away from running.
+  app.use(express.static(FRONTEND_DIR));
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api/")) return next();
+    res.sendFile(path.join(FRONTEND_DIR, "index.html"));
+  });
 
-app.use((req, res) => res.status(404).json({ error: "Not found" }));
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).json({ error: "Internal server error" });
-});
+  app.use((req, res) => res.status(404).json({ error: "Not found" }));
+  app.use((err, req, res, next) => {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  });
 
-app.listen(PORT, () => {
-  console.log(`[jarvis] backend listening on http://localhost:${PORT}`);
-  addLog("Server restarted", "system");
+  return app;
+}
 
-  // Occasional ambient log lines so the LISTENING.../AWAITING COMMAND feel of
-  // the original dashboard still shows up even with nobody clicking anything.
-  const ambientLines = ["Listening...", "Awaiting command", "All systems nominal"];
-  setInterval(() => {
-    const line = ambientLines[Math.floor(Math.random() * ambientLines.length)];
-    addLog(line, "system");
-  }, 45000);
-});
+function startServer({ port = PORT, ambientLogs = true } = {}) {
+  const server = createApp().listen(port, () => {
+    const address = server.address();
+    const activePort = typeof address === "object" && address ? address.port : port;
+    console.log(`[jarvis] backend listening on http://localhost:${activePort}`);
+    addLog("Server restarted", "system");
+  });
+
+  if (ambientLogs) {
+    // Occasional ambient log lines keep the original dashboard feel without
+    // affecting test runs.
+    const ambientLines = ["Listening...", "Awaiting command", "All systems nominal"];
+    const interval = setInterval(() => {
+      const line = ambientLines[Math.floor(Math.random() * ambientLines.length)];
+      addLog(line, "system");
+    }, 45000);
+    server.on("close", () => clearInterval(interval));
+  }
+
+  return server;
+}
+
+if (require.main === module) startServer();
+
+module.exports = { createApp, startServer };
