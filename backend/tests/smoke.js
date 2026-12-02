@@ -60,6 +60,34 @@ async function run() {
     assert.equal(providers.cloud.enabled, false);
     assert.equal(providers.cloud.status, "disabled");
 
+    const performanceResponse = await fetch(`${baseUrl}/api/performance`);
+    assert.equal(performanceResponse.status, 200);
+    const performance = await performanceResponse.json();
+    assert.equal(performance.mode, "eco");
+    assert.equal(performance.policy.cloudEnabled, false);
+
+    const modeUpdateResponse = await fetch(`${baseUrl}/api/performance`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "standard" }),
+    });
+    assert.equal(modeUpdateResponse.status, 200);
+    assert.equal((await modeUpdateResponse.json()).mode, "standard");
+
+    const modeRestoreResponse = await fetch(`${baseUrl}/api/performance`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "eco" }),
+    });
+    assert.equal(modeRestoreResponse.status, 200);
+
+    const tooLargeChatResponse = await fetch(`${baseUrl}/api/chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: "small-chat", model: "qwen2.5:3b", messages: [{ role: "user", content: "Hello" }] }),
+    });
+    assert.equal(tooLargeChatResponse.status, 409);
+
     const invalidChatResponse = await fetch(`${baseUrl}/api/chat/stream`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
