@@ -1,3 +1,11 @@
-// Intentionally empty. T06 will add a narrow, reviewed IPC surface here.
-// Keeping this preload free of Node-backed renderer APIs is part of T04's
-// least-privilege desktop baseline.
+const { contextBridge, ipcRenderer } = require("electron");
+
+// This literal is intentionally kept here: sandboxed preloads can import the
+// Electron bridge but cannot rely on arbitrary local Node module imports.
+const APP_INFO_CHANNEL = "jarvis:app-info";
+
+const desktopApi = Object.freeze({
+  getAppInfo: () => ipcRenderer.invoke(APP_INFO_CHANNEL),
+});
+
+contextBridge.exposeInMainWorld("jarvisDesktop", desktopApi);

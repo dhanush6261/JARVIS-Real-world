@@ -1,7 +1,8 @@
 const path = require("path");
 const { once } = require("node:events");
-const { app, BrowserWindow, session } = require("electron");
+const { app, BrowserWindow, ipcMain, session } = require("electron");
 const { startServer } = require("../backend/server");
+const { IPC_CHANNELS, createAppInfo } = require("./ipc");
 const { LOCAL_DASHBOARD_ORIGIN, isAllowedNavigation } = require("./security");
 
 let mainWindow;
@@ -57,10 +58,21 @@ function denyRendererPermissions() {
   session.defaultSession.setPermissionCheckHandler(() => false);
 }
 
+function registerIpcHandlers(port) {
+  ipcMain.handle(IPC_CHANNELS.APP_INFO, (event) => {
+    const senderIsDashboard =
+      event.sender === mainWindow?.webContents && isAllowedNavigation(event.sender.getURL(), port);
+    if (!senderIsDashboard) throw new Error("IPC request denied");
+
+    return createAppInfo({ version: app.getVersion(), platform: process.platform });
+  });
+}
+
 app.whenReady().then(async () => {
   denyRendererPermissions();
   const port = getPort();
   await startBackend(port);
+  registerIpcHandlers(port);
   createWindow(port);
 
   app.on("activate", () => {
@@ -74,5 +86,6 @@ app.whenReady().then(async () => {
 app.on("window-all-closed", () => app.quit());
 
 app.on("before-quit", () => {
+  ipcMain.removeHandler(IPC_CHANNELS.APP_INFO);
   if (backendServer?.listening) backendServer.close();
 });

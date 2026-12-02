@@ -14,7 +14,7 @@
 - [x] T02 Define the threat model, permission matrix, and sensitive-action approval rules.
 - [x] T03 Add secure configuration, redacted audit logs, and retention controls.
 - [x] T04 Build the lightweight, secure Electron shell.
-- [ ] T06 Expose a narrow, typed Electron IPC gateway.
+- [x] T06 Expose a narrow, typed Electron IPC gateway.
 - [ ] T08 Add an Ollama-first provider gateway; cloud integrations stay disabled.
 - [ ] T09 Implement streaming local conversational Q&A.
 - [ ] T10 Add Eco, Standard, and Cloud-Assisted performance modes.

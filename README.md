@@ -3,7 +3,7 @@
 A cinematic JARVIS-style AI command dashboard built with  
 **Node.js + Express** backend · **SQLite** database (via Node's built-in `node:sqlite`) · **Vanilla JS + CSS** frontend.
 
-It can now also run as a local Windows desktop shell. The Electron renderer is sandboxed, has context isolation enabled, receives no Node.js access, and cannot open external windows or grant browser permissions. The next task will add the reviewed IPC gateway; microphone consent remains a dedicated follow-up task.
+It can now also run as a local Windows desktop shell. The Electron renderer is sandboxed, has context isolation enabled, receives no Node.js access, and cannot open external windows or grant browser permissions. Its IPC API exposes only `window.jarvisDesktop.getAppInfo()`; microphone consent remains a dedicated follow-up task.
 
 ---  local ollama interface
 

@@ -2,8 +2,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { isAllowedNavigation } = require("../electron/security");
+const { IPC_CHANNELS, createAppInfo } = require("../electron/ipc");
 
 const mainSource = fs.readFileSync(path.join(__dirname, "..", "electron", "main.js"), "utf8");
+const preloadSource = fs.readFileSync(path.join(__dirname, "..", "electron", "preload.js"), "utf8");
 
 assert.equal(isAllowedNavigation("http://127.0.0.1:3000", 3000), true);
 assert.equal(isAllowedNavigation("http://127.0.0.1:4000", 3000), false);
@@ -16,5 +18,20 @@ assert.match(mainSource, /nodeIntegration:\s*false/);
 assert.match(mainSource, /setPermissionRequestHandler/);
 assert.match(mainSource, /setWindowOpenHandler/);
 assert.match(mainSource, /await startBackend\(port\)/);
+assert.match(mainSource, /ipcMain\.handle\(IPC_CHANNELS\.APP_INFO/);
+assert.match(mainSource, /event\.sender === mainWindow\?\.webContents/);
+assert.ok(
+  mainSource.indexOf("registerIpcHandlers(port);") < mainSource.lastIndexOf("createWindow(port);"),
+  "IPC handlers must be ready before the dashboard renderer loads"
+);
+assert.match(preloadSource, /contextBridge\.exposeInMainWorld\("jarvisDesktop", desktopApi\)/);
+assert.match(preloadSource, /ipcRenderer\.invoke\(APP_INFO_CHANNEL\)/);
+assert.doesNotMatch(preloadSource, /ipcRenderer\.(send|on|removeListener)/);
+assert.deepEqual(createAppInfo({ version: "0.1.0", platform: "win32" }), {
+  version: "0.1.0",
+  platform: "win32",
+  runtime: "electron",
+});
+assert.equal(IPC_CHANNELS.APP_INFO, "jarvis:app-info");
 
 console.log("Electron shell security checks passed.");
