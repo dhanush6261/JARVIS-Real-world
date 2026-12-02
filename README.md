@@ -3,6 +3,8 @@
 A cinematic JARVIS-style AI command dashboard built with  
 **Node.js + Express** backend · **SQLite** database (via Node's built-in `node:sqlite`) · **Vanilla JS + CSS** frontend.
 
+It can now also run as a local Windows desktop shell. The Electron renderer is sandboxed, has context isolation enabled, receives no Node.js access, and cannot open external windows or grant browser permissions. The next task will add the reviewed IPC gateway; microphone consent remains a dedicated follow-up task.
+
 ---  local ollama interface
 
 ## Quick Start
@@ -20,6 +22,16 @@ npm start
 ```
 
 Open **http://localhost:3000** in your browser. That's it.
+
+### Desktop shell (T04)
+
+```bash
+# From the repository root, after installing the root development dependency
+npm install
+npm start
+```
+
+The desktop shell starts the backend at `127.0.0.1:3000` and loads the existing HUD locally. Set `JARVIS_PORT` to use another loopback port.
 
 ---
 
