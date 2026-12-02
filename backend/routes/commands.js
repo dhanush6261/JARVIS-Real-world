@@ -2,7 +2,7 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../db/database");
-const { addLog } = require("../services/logger");
+const { addLog, addAuditLog } = require("../services/logger");
 
 router.get("/", (req, res) => {
   const rows = db
@@ -24,6 +24,7 @@ router.post("/:id/run", (req, res) => {
   db.prepare("UPDATE commands SET last_run_at = ? WHERE id = ?").run(now, id);
 
   const entry = addLog(`${cmd.name} executed`, "command");
+  addAuditLog("command.requested", { commandId: id, commandName: cmd.name });
   res.json({ command: { ...cmd, last_run_at: now }, log: entry });
 });
 
