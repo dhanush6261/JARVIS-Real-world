@@ -41,6 +41,10 @@ JARVIS checks only the local Ollama endpoint (`http://127.0.0.1:11434` by defaul
 
 `POST /api/chat/stream` streams one selected local Ollama model over server-sent events. Requests require a bounded message list and a caller-provided `requestId`; `POST /api/chat/:requestId/cancel` aborts an active stream. The gateway never downloads models and returns a clear local-only error if Ollama is unavailable.
 
+### Performance modes (T10)
+
+`GET /api/performance` reports the active local resource policy and `PUT /api/performance` selects `eco`, `standard`, or `cloud-assisted`. JARVIS checks actual total/free RAM and the exact byte size reported by Ollama for the requested installed model before starting it; it never trusts the model name alone. Selecting Cloud-Assisted does not enable a cloud provider or transmit data: cloud remains disabled until a future explicit provider setup task.
+
 ---
 
 ## Project Structure

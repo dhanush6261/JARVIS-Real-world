@@ -10,7 +10,8 @@
     "seed": "node db/database.js --seed-only",
     "test:smoke": "node tests/smoke.js",
     "test:providers": "node tests/providers.js",
-    "test:chat": "node tests/chat.js"
+    "test:chat": "node tests/chat.js",
+    "test:performance": "node tests/performance.js"
   },
   "engines": {
     "node": ">=22.5.0"

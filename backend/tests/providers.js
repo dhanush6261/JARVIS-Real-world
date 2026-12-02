@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const {
   getOllamaStatus,
   getProviderStatus,
+  findInstalledModel,
   resolveOllamaUrl,
 } = require("../services/providers");
 
@@ -37,6 +38,12 @@ async function run() {
   });
   assert.equal(remoteUrl.status, "configuration_error");
   assert.equal(remoteFetchCalled, false);
+
+  assert.deepEqual(
+    findInstalledModel([{ name: "qwen2.5:3b", size: 2_000_000_000 }], "qwen2.5:3b"),
+    { name: "qwen2.5:3b", size: 2_000_000_000 }
+  );
+  assert.equal(findInstalledModel([{ name: "qwen2.5:3b", size: 0 }], "qwen2.5:3b"), null);
 
   const providers = await getProviderStatus({
     ollamaUrl: "http://127.0.0.1:11434",

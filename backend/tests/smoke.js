@@ -26,6 +26,8 @@ async function run() {
     assert.equal(statusResponse.status, 200);
     const status = await statusResponse.json();
     assert.equal(typeof status.ram, "number");
+    assert.ok(status.ramTotalBytes > 0);
+    assert.ok(status.ramFreeBytes >= 0);
     assert.ok(["connected", "unavailable"].includes(status.network));
     assert.ok(status.updatedAt);
 
@@ -59,6 +61,34 @@ async function run() {
     assert.ok(["available", "unavailable", "configuration_error"].includes(providers.local.status));
     assert.equal(providers.cloud.enabled, false);
     assert.equal(providers.cloud.status, "disabled");
+
+    const performanceResponse = await fetch(`${baseUrl}/api/performance`);
+    assert.equal(performanceResponse.status, 200);
+    const performance = await performanceResponse.json();
+    assert.equal(performance.mode, "eco");
+    assert.equal(performance.policy.cloudEnabled, false);
+
+    const modeUpdateResponse = await fetch(`${baseUrl}/api/performance`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "standard" }),
+    });
+    assert.equal(modeUpdateResponse.status, 200);
+    assert.equal((await modeUpdateResponse.json()).mode, "standard");
+
+    const modeRestoreResponse = await fetch(`${baseUrl}/api/performance`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "eco" }),
+    });
+    assert.equal(modeRestoreResponse.status, 200);
+
+    const unverifiedChatResponse = await fetch(`${baseUrl}/api/chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: "small-chat", model: "qwen2.5:3b", messages: [{ role: "user", content: "Hello" }] }),
+    });
+    assert.ok([409, 503].includes(unverifiedChatResponse.status));
 
     const invalidChatResponse = await fetch(`${baseUrl}/api/chat/stream`, {
       method: "POST",

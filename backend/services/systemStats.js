@@ -14,6 +14,16 @@ function ramUsagePercent() {
   return Math.round(((total - free) / total) * 100);
 }
 
+function memorySnapshot() {
+  const totalBytes = os.totalmem();
+  const freeBytes = os.freemem();
+  return {
+    totalBytes,
+    freeBytes,
+    usedPercent: totalBytes > 0 ? Math.round(((totalBytes - freeBytes) / totalBytes) * 100) : null,
+  };
+}
+
 function roundedNumber(value) {
   return Number.isFinite(value) ? Math.round(value) : null;
 }
@@ -44,9 +54,12 @@ async function getFullStatus() {
   const primaryDisk = disks.find((disk) => Number.isFinite(disk.use));
   const hasBattery = battery?.hasBattery === true;
 
+  const memory = memorySnapshot();
   return {
     cpu: roundedNumber(cpu?.currentLoad),
-    ram: ramUsagePercent(),
+    ram: memory.usedPercent,
+    ramTotalBytes: memory.totalBytes,
+    ramFreeBytes: memory.freeBytes,
     disk: roundedNumber(primaryDisk?.use),
     network: networkStatus(),
     battery: hasBattery ? roundedNumber(battery.percent) : null,
@@ -58,5 +71,6 @@ async function getFullStatus() {
 
 module.exports = {
   getFullStatus,
-  ramUsagePercent
+  memorySnapshot,
+  ramUsagePercent,
 };
