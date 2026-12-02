@@ -15,7 +15,7 @@
 - [x] T03 Add secure configuration, redacted audit logs, and retention controls.
 - [x] T04 Build the lightweight, secure Electron shell.
 - [x] T06 Expose a narrow, typed Electron IPC gateway.
-- [ ] T08 Add an Ollama-first provider gateway; cloud integrations stay disabled.
+- [x] T08 Add an Ollama-first provider gateway; cloud integrations stay disabled.
 - [ ] T09 Implement streaming local conversational Q&A.
 - [ ] T10 Add Eco, Standard, and Cloud-Assisted performance modes.
 - [ ] T11 Replace automatic microphone start with explicit push-to-talk consent.

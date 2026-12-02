@@ -33,6 +33,10 @@ npm start
 
 The desktop shell starts the backend at `127.0.0.1:3000` and loads the existing HUD locally. Set `JARVIS_PORT` to use another loopback port.
 
+### Local AI provider (T08)
+
+JARVIS checks only the local Ollama endpoint (`http://127.0.0.1:11434` by default) and does not download or load any model during startup. `GET /api/providers/status` reports whether Ollama is available and which installed models it can see. Cloud AI is disabled by default and remains unavailable in this MVP stage.
+
 ---
 
 ## Project Structure
