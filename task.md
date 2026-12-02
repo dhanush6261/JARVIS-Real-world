@@ -99,8 +99,3 @@ Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware 
 - Bound the dashboard API to loopback by default and reject non-loopback requests.
 - Removed permissive CORS, added baseline browser security headers, and documented the permission matrix.
 - Validated dashboard settings, bounded log retrieval, and removed upstream error details from weather responses.
-
-## T03 completion notes
-
-- Added redacted, retention-bounded audit records for settings, command, and module actions.
-- Added a local-only audit inspection endpoint and documented secure configuration rules.

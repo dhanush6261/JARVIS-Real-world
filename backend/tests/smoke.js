@@ -1,13 +1,8 @@
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
 const { startServer } = require("../server");
-const { redact } = require("../services/logger");
 
 async function run() {
-  assert.deepEqual(redact({ apiKey: "secret-value", note: "Bearer abc123" }), {
-    apiKey: "[REDACTED]",
-    note: "Bearer [REDACTED]",
-  });
   const server = startServer({ port: 0, ambientLogs: false });
   await once(server, "listening");
 
@@ -48,10 +43,6 @@ async function run() {
     assert.equal(oversizedLogResponse.status, 413);
 
     assert.equal(healthResponse.headers.get("x-frame-options"), "DENY");
-
-    const auditResponse = await fetch(`${baseUrl}/api/audit?limit=5`);
-    assert.equal(auditResponse.status, 200);
-    assert.ok(Array.isArray(await auditResponse.json()));
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

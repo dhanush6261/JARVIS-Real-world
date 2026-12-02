@@ -12,7 +12,7 @@
 
 - [x] T01 Establish a reproducible runtime baseline and memory budget.
 - [x] T02 Define the threat model, permission matrix, and sensitive-action approval rules.
-- [x] T03 Add secure configuration, redacted audit logs, and retention controls.
+- [ ] T03 Add secure configuration, redacted audit logs, and retention controls.
 - [ ] T04 Build the lightweight, secure Electron shell.
 - [ ] T06 Expose a narrow, typed Electron IPC gateway.
 - [ ] T08 Add an Ollama-first provider gateway; cloud integrations stay disabled.

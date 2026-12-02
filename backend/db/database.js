@@ -62,13 +62,6 @@ db.exec(`
     created_at TEXT NOT NULL
   );
 
-  CREATE TABLE IF NOT EXISTS audit_logs (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    action      TEXT NOT NULL,
-    details     TEXT NOT NULL,
-    created_at  TEXT NOT NULL
-  );
-
   CREATE TABLE IF NOT EXISTS weather_cache (
     id          INTEGER PRIMARY KEY CHECK (id = 1),
     temp_c      REAL,
@@ -78,7 +71,6 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_logs_created_at ON logs (created_at DESC);
-  CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at DESC);
 `);
 
 // ----------------------------- seed data ------------------------------------

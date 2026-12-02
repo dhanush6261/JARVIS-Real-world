@@ -2,7 +2,6 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../db/database");
-const { addAuditLog } = require("../services/logger");
 
 const PUBLIC_KEYS = ["user_name", "city", "country_code", "latitude", "longitude"];
 
@@ -57,7 +56,6 @@ router.put("/", (req, res) => {
       upsert.run(key, value);
     }
   }
-  addAuditLog("settings.updated", { keys: PUBLIC_KEYS.filter((key) => key in updates) });
   const rows = db
     .prepare(
       `SELECT key, value FROM settings WHERE key IN (${PUBLIC_KEYS.map(() => "?").join(",")})`
