@@ -52,6 +52,13 @@ async function run() {
     const auditResponse = await fetch(`${baseUrl}/api/audit?limit=5`);
     assert.equal(auditResponse.status, 200);
     assert.ok(Array.isArray(await auditResponse.json()));
+
+    const providersResponse = await fetch(`${baseUrl}/api/providers/status`);
+    assert.equal(providersResponse.status, 200);
+    const providers = await providersResponse.json();
+    assert.ok(["available", "unavailable", "configuration_error"].includes(providers.local.status));
+    assert.equal(providers.cloud.enabled, false);
+    assert.equal(providers.cloud.status, "disabled");
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
