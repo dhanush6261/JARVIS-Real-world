@@ -1,0 +1,16 @@
+{
+  "name": "jarvis-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lightweight, local-first JARVIS Windows desktop shell",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "test:electron-shell": "node tests/electron-shell.js",
+    "test": "npm run test:electron-shell && npm --prefix backend run test:smoke"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}

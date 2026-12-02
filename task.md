@@ -104,3 +104,9 @@ Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware 
 
 - Added redacted, retention-bounded audit records for settings, command, and module actions.
 - Added a local-only audit inspection endpoint and documented secure configuration rules.
+
+## T04 completion notes
+
+- Added a lightweight Electron shell that starts the local backend only when the desktop app is opened.
+- Sandboxed the renderer with context isolation, no Node integration, denied browser permissions, and denied popup/external navigation.
+- Kept the preload empty until the reviewed, least-privilege IPC gateway in T06.
