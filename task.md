@@ -110,3 +110,9 @@ Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware 
 - Added a lightweight Electron shell that starts the local backend only when the desktop app is opened.
 - Sandboxed the renderer with context isolation, no Node integration, denied browser permissions, and denied popup/external navigation.
 - Kept the preload empty until the reviewed, least-privilege IPC gateway in T06.
+
+## T06 completion notes
+
+- Added one renderer API: `window.jarvisDesktop.getAppInfo()` returns only app version, platform, and runtime.
+- Rejected IPC calls not sent by the active local dashboard and exposed no generic send/listen bridge.
+- Deferred all filesystem, shell, Windows automation, and permission controls to separate approval-gated tasks.
