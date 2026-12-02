@@ -43,7 +43,7 @@ JARVIS checks only the local Ollama endpoint (`http://127.0.0.1:11434` by defaul
 
 ### Performance modes (T10)
 
-`GET /api/performance` reports the active local resource policy and `PUT /api/performance` selects `eco`, `standard`, or `cloud-assisted`. Eco permits one named 1B model at a time; Standard and Cloud-Assisted permit one named 1B–3B model when RAM pressure is safe. Selecting Cloud-Assisted does not enable a cloud provider or transmit data: cloud remains disabled until a future explicit provider setup task.
+`GET /api/performance` reports the active local resource policy and `PUT /api/performance` selects `eco`, `standard`, or `cloud-assisted`. JARVIS checks actual total/free RAM and the exact byte size reported by Ollama for the requested installed model before starting it; it never trusts the model name alone. Selecting Cloud-Assisted does not enable a cloud provider or transmit data: cloud remains disabled until a future explicit provider setup task.
 
 ---
 

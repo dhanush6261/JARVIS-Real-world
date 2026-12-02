@@ -70,6 +70,11 @@ function getProviderStatus(options) {
   }));
 }
 
+function findInstalledModel(models, requestedName) {
+  if (!Array.isArray(models) || typeof requestedName !== "string") return null;
+  return models.find((model) => model.name === requestedName && Number.isFinite(model.size) && model.size > 0) || null;
+}
+
 function validateChatRequest({ model, messages }) {
   if (typeof model !== "string" || !/^[a-zA-Z0-9._:-]{1,128}$/.test(model)) {
     throw new ChatGatewayError("invalid_model", "Choose a valid local model name.");
@@ -148,6 +153,7 @@ module.exports = {
   DEFAULT_OLLAMA_URL,
   getOllamaStatus,
   getProviderStatus,
+  findInstalledModel,
   resolveOllamaUrl,
   streamOllamaChat,
   validateChatRequest,

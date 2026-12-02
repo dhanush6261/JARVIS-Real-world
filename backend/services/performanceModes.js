@@ -2,8 +2,9 @@ const PERFORMANCE_MODES = Object.freeze({
   eco: Object.freeze({
     id: "eco",
     label: "Eco",
-    maxModelSizeB: 1,
-    maxRamPercent: 65,
+    maxModelDiskBytes: 2.5 * 1024 ** 3,
+    minTotalRamBytes: 8 * 1024 ** 3,
+    reserveRamBytes: 2.5 * 1024 ** 3,
     maxConcurrentTasks: 1,
     browserPolicy: "unload-local-model",
     cloudEnabled: false,
@@ -11,8 +12,12 @@ const PERFORMANCE_MODES = Object.freeze({
   standard: Object.freeze({
     id: "standard",
     label: "Standard",
-    maxModelSizeB: 3,
-    maxRamPercent: 75,
+    maxModelDiskBytes: 4.5 * 1024 ** 3,
+    // A marketed 12 GB laptop is commonly reported by Windows as a little
+    // under 12 GiB, so this admits the intended 12 GB class without admitting
+    // 8 GB devices.
+    minTotalRamBytes: 11 * 1024 ** 3,
+    reserveRamBytes: 3 * 1024 ** 3,
     maxConcurrentTasks: 1,
     browserPolicy: "pause-local-model-under-pressure",
     cloudEnabled: false,
@@ -20,8 +25,9 @@ const PERFORMANCE_MODES = Object.freeze({
   "cloud-assisted": Object.freeze({
     id: "cloud-assisted",
     label: "Cloud-Assisted",
-    maxModelSizeB: 3,
-    maxRamPercent: 75,
+    maxModelDiskBytes: 4.5 * 1024 ** 3,
+    minTotalRamBytes: 11 * 1024 ** 3,
+    reserveRamBytes: 3 * 1024 ** 3,
     maxConcurrentTasks: 1,
     browserPolicy: "pause-local-model-under-pressure",
     cloudEnabled: false,
@@ -34,27 +40,25 @@ function getMode(id = DEFAULT_MODE) {
   return PERFORMANCE_MODES[id] || PERFORMANCE_MODES[DEFAULT_MODE];
 }
 
-function parseModelSizeB(model) {
-  const match = typeof model === "string" && model.match(/(?:^|[-_:])(\d+(?:\.\d+)?)b(?:[-_:]|$)/i);
-  return match ? Number(match[1]) : null;
-}
-
-function evaluateModelRun({ mode, model, ramPercent, activeTasks = 0 } = {}) {
+function evaluateModelRun({ mode, modelSizeBytes, totalRamBytes, freeRamBytes, activeTasks = 0 } = {}) {
   const policy = getMode(mode);
-  const modelSizeB = parseModelSizeB(model);
   if (activeTasks >= policy.maxConcurrentTasks) {
     return { allowed: false, code: "task_already_active", message: "Performance mode runs one task at a time." };
   }
-  if (!Number.isFinite(modelSizeB)) {
-    return { allowed: false, code: "model_size_unknown", message: "Use a local model name that includes its size, such as :1b or :3b." };
+  if (!Number.isFinite(modelSizeBytes) || modelSizeBytes <= 0) {
+    return { allowed: false, code: "model_size_unknown", message: "JARVIS could not verify the installed model size." };
   }
-  if (modelSizeB > policy.maxModelSizeB) {
-    return { allowed: false, code: "model_too_large", message: `${policy.label} mode allows local models up to ${policy.maxModelSizeB}B.` };
+  if (!Number.isFinite(totalRamBytes) || totalRamBytes < policy.minTotalRamBytes) {
+    return { allowed: false, code: "insufficient_total_memory", message: `${policy.label} mode needs at least ${Math.round(policy.minTotalRamBytes / 1024 ** 3)} GB total RAM.` };
   }
-  if (Number.isFinite(ramPercent) && ramPercent >= policy.maxRamPercent) {
-    return { allowed: false, code: "memory_pressure", message: `${policy.label} mode is protecting system memory. Close apps or choose a lighter mode/model.` };
+  if (modelSizeBytes > policy.maxModelDiskBytes) {
+    return { allowed: false, code: "model_too_large", message: `${policy.label} mode does not permit this installed model size.` };
   }
-  return { allowed: true, modelSizeB, policy };
+  const requiredFreeBytes = Math.ceil(policy.reserveRamBytes + modelSizeBytes * 1.35);
+  if (!Number.isFinite(freeRamBytes) || freeRamBytes < requiredFreeBytes) {
+    return { allowed: false, code: "memory_pressure", message: `${policy.label} mode needs more free RAM before loading this model.` };
+  }
+  return { allowed: true, requiredFreeBytes, policy };
 }
 
-module.exports = { DEFAULT_MODE, PERFORMANCE_MODES, evaluateModelRun, getMode, parseModelSizeB };
+module.exports = { DEFAULT_MODE, PERFORMANCE_MODES, evaluateModelRun, getMode };

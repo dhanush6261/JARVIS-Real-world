@@ -24,7 +24,11 @@ function createPerformanceRouter({ database = db, statusLoader = getFullStatus }
     try {
       const mode = readMode(database);
       const status = await statusLoader();
-      res.json({ mode, policy: getMode(mode), resources: { ramPercent: status.ram } });
+      res.json({ mode, policy: getMode(mode), resources: {
+        ramPercent: status.ram,
+        totalRamBytes: status.ramTotalBytes,
+        freeRamBytes: status.ramFreeBytes,
+      } });
     } catch (error) {
       next(error);
     }

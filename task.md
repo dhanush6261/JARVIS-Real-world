@@ -132,5 +132,5 @@ Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware 
 ## T10 completion notes
 
 - Added persisted Eco, Standard, and Cloud-Assisted performance policies with resource-aware local-chat admission checks.
-- Eco accepts one size-labelled 1B model; Standard and Cloud-Assisted accept one size-labelled 1B–3B model only below their RAM-pressure threshold.
+- Eco accepts one verified small local model; Standard and Cloud-Assisted verify installed model bytes and total/free RAM before allowing a larger local model.
 - Cloud-Assisted is a visible policy selection only: it does not configure a provider, send data, or enable cloud AI.

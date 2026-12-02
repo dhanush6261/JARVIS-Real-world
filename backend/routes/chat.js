@@ -1,5 +1,5 @@
 const express = require("express");
-const { ChatGatewayError, streamOllamaChat } = require("../services/providers");
+const { ChatGatewayError, findInstalledModel, getOllamaStatus, streamOllamaChat, validateChatRequest } = require("../services/providers");
 const { evaluateModelRun } = require("../services/performanceModes");
 const { readMode } = require("./performance");
 const { getFullStatus } = require("../services/systemStats");
@@ -10,7 +10,7 @@ function writeEvent(res, event, payload) {
   res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
 }
 
-function createChatRouter({ chatStreamer = streamOllamaChat, modeLoader = readMode, statusLoader = getFullStatus, sessions = new Map() } = {}) {
+function createChatRouter({ chatStreamer = streamOllamaChat, modeLoader = readMode, modelLoader = getOllamaStatus, statusLoader = getFullStatus, sessions = new Map() } = {}) {
   const router = express.Router();
 
   router.post("/stream", async (req, res) => {
@@ -18,13 +18,26 @@ function createChatRouter({ chatStreamer = streamOllamaChat, modeLoader = readMo
     if (typeof requestId !== "string" || !REQUEST_ID.test(requestId) || sessions.has(requestId)) {
       return res.status(400).json({ error: "invalid or duplicate requestId" });
     }
+    try {
+      validateChatRequest({ model: req.body.model, messages: req.body.messages });
+    } catch (error) {
+      return res.status(400).json({ error: error.message, code: error.code || "invalid_request" });
+    }
     let decision;
     try {
-      const status = await statusLoader();
+      const [status, ollama] = await Promise.all([statusLoader(), modelLoader()]);
+      if (ollama.status !== "available") {
+        return res.status(503).json({ error: "Ollama is unavailable, so JARVIS cannot verify the local model." });
+      }
+      const installedModel = findInstalledModel(ollama.models, req.body.model);
+      if (!installedModel) {
+        return res.status(409).json({ error: "Choose an installed local model with a reported size.", code: "model_not_verified" });
+      }
       decision = evaluateModelRun({
         mode: modeLoader(),
-        model: req.body.model,
-        ramPercent: status.ram,
+        modelSizeBytes: installedModel.size,
+        totalRamBytes: status.ramTotalBytes,
+        freeRamBytes: status.ramFreeBytes,
         activeTasks: sessions.size,
       });
     } catch {

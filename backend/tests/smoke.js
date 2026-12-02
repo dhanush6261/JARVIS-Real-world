@@ -26,6 +26,8 @@ async function run() {
     assert.equal(statusResponse.status, 200);
     const status = await statusResponse.json();
     assert.equal(typeof status.ram, "number");
+    assert.ok(status.ramTotalBytes > 0);
+    assert.ok(status.ramFreeBytes >= 0);
     assert.ok(["connected", "unavailable"].includes(status.network));
     assert.ok(status.updatedAt);
 
@@ -81,12 +83,12 @@ async function run() {
     });
     assert.equal(modeRestoreResponse.status, 200);
 
-    const tooLargeChatResponse = await fetch(`${baseUrl}/api/chat/stream`, {
+    const unverifiedChatResponse = await fetch(`${baseUrl}/api/chat/stream`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ requestId: "small-chat", model: "qwen2.5:3b", messages: [{ role: "user", content: "Hello" }] }),
     });
-    assert.equal(tooLargeChatResponse.status, 409);
+    assert.ok([409, 503].includes(unverifiedChatResponse.status));
 
     const invalidChatResponse = await fetch(`${baseUrl}/api/chat/stream`, {
       method: "POST",
