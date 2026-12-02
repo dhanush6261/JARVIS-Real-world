@@ -37,6 +37,10 @@ The desktop shell starts the backend at `127.0.0.1:3000` and loads the existing 
 
 JARVIS checks only the local Ollama endpoint (`http://127.0.0.1:11434` by default) and does not download or load any model during startup. `GET /api/providers/status` reports whether Ollama is available and which installed models it can see. Cloud AI is disabled by default and remains unavailable in this MVP stage.
 
+### Streaming local chat (T09)
+
+`POST /api/chat/stream` streams one selected local Ollama model over server-sent events. Requests require a bounded message list and a caller-provided `requestId`; `POST /api/chat/:requestId/cancel` aborts an active stream. The gateway never downloads models and returns a clear local-only error if Ollama is unavailable.
+
 ---
 
 ## Project Structure

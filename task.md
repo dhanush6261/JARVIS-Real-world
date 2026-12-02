@@ -122,3 +122,9 @@ Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware 
 - Added an Ollama-first provider status gateway that accepts only loopback HTTP configuration.
 - Reports local availability, installed model metadata, and a clear unavailable state without downloading or loading models.
 - Cloud AI status is explicitly disabled; no cloud endpoint or key configuration is introduced.
+
+## T09 completion notes
+
+- Added bounded single-model local chat streaming through the Ollama API, delivered as server-sent events.
+- Added user-controlled request IDs and a cancellation endpoint; disconnecting the stream also aborts the provider request.
+- Rejected invalid models, unsupported message roles, oversized conversations, and non-loopback provider URLs.

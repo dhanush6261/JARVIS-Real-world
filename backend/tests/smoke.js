@@ -59,6 +59,13 @@ async function run() {
     assert.ok(["available", "unavailable", "configuration_error"].includes(providers.local.status));
     assert.equal(providers.cloud.enabled, false);
     assert.equal(providers.cloud.status, "disabled");
+
+    const invalidChatResponse = await fetch(`${baseUrl}/api/chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: "bad id", model: "tiny:latest", messages: [] }),
+    });
+    assert.equal(invalidChatResponse.status, 400);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

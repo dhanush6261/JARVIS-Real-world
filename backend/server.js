@@ -15,6 +15,7 @@ const weatherRoute = require("./routes/weather");
 const settingsRoute = require("./routes/settings");
 const auditRoute = require("./routes/audit");
 const { createProvidersRouter } = require("./routes/providers");
+const { createChatRouter } = require("./routes/chat");
 
 const PORT = process.env.PORT || 3000;
 const HOST = "127.0.0.1";
@@ -65,6 +66,7 @@ function createApp() {
   app.use("/api/settings", settingsRoute);
   app.use("/api/audit", auditRoute);
   app.use("/api/providers", createProvidersRouter());
+  app.use("/api/chat", createChatRouter());
 
   app.get("/api/health", (req, res) => {
     res.json({ ok: true, service: "jarvis-backend", time: new Date().toISOString() });
