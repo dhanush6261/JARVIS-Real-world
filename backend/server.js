@@ -14,6 +14,7 @@ const quickAccessRoute = require("./routes/quickAccess");
 const weatherRoute = require("./routes/weather");
 const settingsRoute = require("./routes/settings");
 const auditRoute = require("./routes/audit");
+const { createMemoryRouter } = require("./routes/memory");
 const { createProvidersRouter } = require("./routes/providers");
 const { createChatRouter } = require("./routes/chat");
 const { createPerformanceRouter } = require("./routes/performance");
@@ -66,6 +67,7 @@ function createApp() {
   app.use("/api/weather", weatherRoute);
   app.use("/api/settings", settingsRoute);
   app.use("/api/audit", auditRoute);
+  app.use("/api/memory", createMemoryRouter());
   app.use("/api/providers", createProvidersRouter());
   app.use("/api/performance", createPerformanceRouter());
   app.use("/api/chat", createChatRouter());
