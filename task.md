@@ -140,3 +140,8 @@ Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware 
 - Removed automatic microphone activation at startup and added an explicit Wake Word Mode consent control.
 - Wake Word Mode supports wake, sleep, time-aware greetings, and approval-gated YouTube search requests.
 - File, Windows, and arbitrary external actions remain unavailable; the app exposes no file IPC surface.
+
+## T15 completion notes
+
+- Added local-only, bounded short-term and persistent memory with memory disabled by default.
+- Added explicit enable/disable, inspect, export, delete, and clear operations with audit records that never contain memory content.

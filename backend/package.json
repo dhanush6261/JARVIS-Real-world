@@ -11,7 +11,8 @@
     "test:smoke": "node tests/smoke.js",
     "test:providers": "node tests/providers.js",
     "test:chat": "node tests/chat.js",
-    "test:performance": "node tests/performance.js"
+    "test:performance": "node tests/performance.js",
+    "test:memory": "node tests/memory.js"
   },
   "engines": {
     "node": ">=22.5.0"

@@ -69,6 +69,14 @@ db.exec(`
     created_at  TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS memories (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    scope       TEXT NOT NULL CHECK (scope IN ('short_term', 'persistent')),
+    content     TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    expires_at  TEXT
+  );
+
   CREATE TABLE IF NOT EXISTS weather_cache (
     id          INTEGER PRIMARY KEY CHECK (id = 1),
     temp_c      REAL,
@@ -79,6 +87,7 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_logs_created_at ON logs (created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_memories_scope_created_at ON memories (scope, created_at DESC);
 `);
 
 // ----------------------------- seed data ------------------------------------
@@ -91,6 +100,7 @@ function seed() {
     country_code: "IN",
     latitude: "17.6868",
     longitude: "83.2185",
+    memory_enabled: "false",
   };
   const upsertSetting = db.prepare(
     "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING"

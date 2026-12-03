@@ -19,7 +19,7 @@
 - [x] T09 Implement streaming local conversational Q&A.
 - [x] T10 Add Eco, Standard, and Cloud-Assisted performance modes.
 - [x] T11 Add explicit Wake Word Mode consent, visible mic state, and approval-gated voice actions.
-- [ ] T15 Add privacy-controlled short-term and persistent memory.
+- [x] T15 Add privacy-controlled short-term and persistent memory.
 - [ ] T18 Implement a sequential, cancellable task planner and executor.
 - [ ] T22 Enforce per-task resource budgets and permissions.
 - [ ] T24 Add a visible, approval-gated browser task workspace.

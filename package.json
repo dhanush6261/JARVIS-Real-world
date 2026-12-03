@@ -9,7 +9,7 @@
     "dev": "electron .",
     "test:electron-shell": "node tests/electron-shell.js",
     "test:voice": "node tests/voice-commands.js",
-    "test": "npm run test:electron-shell && npm run test:voice && npm --prefix backend run test:providers && npm --prefix backend run test:performance && npm --prefix backend run test:chat && npm --prefix backend run test:smoke"
+    "test": "npm run test:electron-shell && npm run test:voice && npm --prefix backend run test:providers && npm --prefix backend run test:performance && npm --prefix backend run test:chat && npm --prefix backend run test:memory && npm --prefix backend run test:smoke"
   },
   "devDependencies": {
     "electron": "^35.0.0"
