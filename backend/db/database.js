@@ -110,6 +110,20 @@ db.exec(`
     decided_at   TEXT
   );
 
+  CREATE TABLE IF NOT EXISTS browser_approval_tokens (
+    id           TEXT PRIMARY KEY,
+    token_hash   TEXT NOT NULL UNIQUE,
+    request_id   TEXT NOT NULL UNIQUE,
+    action       TEXT NOT NULL,
+    target       TEXT NOT NULL,
+    session_id   TEXT NOT NULL,
+    status       TEXT NOT NULL CHECK (status IN ('issued', 'consumed', 'revoked', 'expired')),
+    issued_at    TEXT NOT NULL,
+    expires_at   TEXT NOT NULL,
+    consumed_at  TEXT,
+    FOREIGN KEY (request_id) REFERENCES permission_requests(id) ON DELETE CASCADE
+  );
+
   CREATE TABLE IF NOT EXISTS weather_cache (
     id          INTEGER PRIMARY KEY CHECK (id = 1),
     temp_c      REAL,
@@ -124,6 +138,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_task_plans_created_at ON task_plans (created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_task_steps_plan_index ON task_steps (plan_id, step_index ASC);
   CREATE INDEX IF NOT EXISTS idx_permission_requests_created_at ON permission_requests (created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_browser_approval_tokens_session ON browser_approval_tokens (session_id, status);
 `);
 
 // ----------------------------- seed data ------------------------------------
