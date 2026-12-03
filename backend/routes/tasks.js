@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const express = require("express");
 const db = require("../db/database");
 const { addAuditLog, addLog } = require("../services/logger");
+const { evaluateTaskRun } = require("../services/taskPolicy");
 
 const MAX_STEPS = 20;
 const MAX_DELAY_MS = 5000;
@@ -32,10 +33,11 @@ function normalizeSteps(steps) {
 }
 
 class TaskPlanner {
-  constructor({ database = db, audit = addAuditLog, log = addLog } = {}) {
+  constructor({ database = db, audit = addAuditLog, log = addLog, admission = evaluateTaskRun } = {}) {
     this.database = database;
     this.audit = audit;
     this.log = log;
+    this.admission = admission;
     this.running = new Map();
   }
 
@@ -61,6 +63,8 @@ class TaskPlanner {
     const plan = toPlan(this.database, id);
     if (!plan) return { error: "plan not found", status: 404 };
     if (plan.status !== "draft") return { error: "only draft plans can run", status: 409 };
+    const admission = this.admission({ database: this.database, activeTasks: this.running.size });
+    if (!admission.allowed) return { error: admission.message, code: admission.code, status: 409 };
     this.database.prepare("UPDATE task_plans SET status = 'running', started_at = ? WHERE id = ?").run(new Date().toISOString(), id);
     this.audit("task.started", { planId: id, stepCount: plan.steps.length });
     const controller = { cancelled: false, timer: null, resolveDelay: null };
@@ -131,7 +135,7 @@ function createTasksRouter({ planner = new TaskPlanner() } = {}) {
   });
   router.post("/:id/run", (req, res) => {
     const result = planner.start(req.params.id);
-    return result.error ? res.status(result.status).json({ error: result.error }) : res.status(202).json(result.plan);
+    return result.error ? res.status(result.status).json({ error: result.error, ...(result.code ? { code: result.code } : {}) }) : res.status(202).json(result.plan);
   });
   router.post("/:id/cancel", (req, res) => {
     const result = planner.cancel(req.params.id);

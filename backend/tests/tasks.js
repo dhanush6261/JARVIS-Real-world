@@ -20,6 +20,10 @@ async function run() {
     assert.deepEqual(completed.steps.map((step) => step.status), ["completed", "completed", "completed"]);
     const slow = await (await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "cancel me", steps: [{ type: "delay", durationMs: 500 }, { type: "log", label: "must not run" }] }) })).json();
     await fetch(`${base}/${slow.id}/run`, { method: "POST" });
+    const competing = await (await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "must wait", steps: [{ type: "log", label: "not concurrent" }] }) })).json();
+    const blocked = await fetch(`${base}/${competing.id}/run`, { method: "POST" });
+    assert.equal(blocked.status, 409);
+    assert.equal((await blocked.json()).code, "task_budget_exceeded");
     await pause(15);
     const cancelled = await (await fetch(`${base}/${slow.id}/cancel`, { method: "POST" })).json();
     assert.equal(cancelled.status, "cancelled");
