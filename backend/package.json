@@ -13,7 +13,8 @@
     "test:chat": "node tests/chat.js",
     "test:performance": "node tests/performance.js",
     "test:memory": "node tests/memory.js",
-    "test:tasks": "node tests/tasks.js"
+    "test:tasks": "node tests/tasks.js",
+    "test:permissions": "node tests/permissions.js"
   },
   "engines": {
     "node": ">=22.5.0"

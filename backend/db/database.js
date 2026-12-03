@@ -100,6 +100,16 @@ db.exec(`
     UNIQUE (plan_id, step_index)
   );
 
+  CREATE TABLE IF NOT EXISTS permission_requests (
+    id           TEXT PRIMARY KEY,
+    capability   TEXT NOT NULL CHECK (capability IN ('browser', 'windows', 'files', 'external')),
+    operation    TEXT NOT NULL,
+    status       TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'denied', 'revoked', 'expired')),
+    created_at   TEXT NOT NULL,
+    expires_at   TEXT NOT NULL,
+    decided_at   TEXT
+  );
+
   CREATE TABLE IF NOT EXISTS weather_cache (
     id          INTEGER PRIMARY KEY CHECK (id = 1),
     temp_c      REAL,
@@ -113,6 +123,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_memories_scope_created_at ON memories (scope, created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_task_plans_created_at ON task_plans (created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_task_steps_plan_index ON task_steps (plan_id, step_index ASC);
+  CREATE INDEX IF NOT EXISTS idx_permission_requests_created_at ON permission_requests (created_at DESC);
 `);
 
 // ----------------------------- seed data ------------------------------------

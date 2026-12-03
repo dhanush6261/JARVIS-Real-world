@@ -151,3 +151,9 @@ Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware 
 - Added a local SQLite-backed typed task planner with bounded `log` and `delay` step types.
 - Plans execute sequentially, can be cancelled while waiting, retain a bounded history, and emit content-free audit records.
 - Windows, file, and browser actions remain excluded until their explicit permission controls are implemented.
+
+## T22 completion notes
+
+- Added a bounded local permission-request ledger for browser, Windows, file, and external capabilities; every request starts pending and expires automatically.
+- Approval, denial, and revocation are explicit state changes. Audit entries keep only a request ID and capability, never the user-visible operation text.
+- Enforced the configured one-active-task resource budget before starting a planner task; no browser, Windows, file, shell, or external action is executed by this policy layer.
