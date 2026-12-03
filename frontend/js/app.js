@@ -20,16 +20,20 @@ const API = ""; // same origin; change to "http://localhost:3000" during dev if 
 // Voice Recognition
 const SpeechRecognition =
   window.SpeechRecognition || window.webkitSpeechRecognition;
+const recognition = SpeechRecognition ? new SpeechRecognition() : null;
+const desktopVoice = window.jarvisDesktop || {
+  setVoiceConsent: async (enabled) => ({ enabled }),
+  openYouTube: async () => { throw new Error("YouTube opening is available only in the desktop app."); },
+};
+let voiceEnabled = false;
+let jarvisAwake = false;
+let pendingVoiceAction = null;
 
-const recognition = new SpeechRecognition();
-
-recognition.continuous = false;
-recognition.lang = "en-US";
-recognition.interimResults = false;
-
-window.addEventListener("load", () => {
-  recognition.start();
-});
+if (recognition) {
+  recognition.continuous = true;
+  recognition.lang = "en-US";
+  recognition.interimResults = false;
+}
 
 function speak(text) {
   console.log("JARVIS:", text);
@@ -450,116 +454,130 @@ function connectSSE() {
 }
 connectSSE();
 
-/* ─────────────────────────── Mic button ─────────────────────────── */
-document.getElementById("micBtn").addEventListener("click", () => {
-  recognition.start();
-});
-
-recognition.onstart = () => {
-  console.log("Listening...");
-};
-
-recognition.onresult = async (event) => {
-  const command = event.results[0][0].transcript;
-  const cmd = command.toLowerCase();
-
-  if (cmd.includes("go to sleep")) {
-    sleepMode = true;
-    speak("Going to sleep sir");
-    return;
-}
-
-if (sleepMode) {
-
-    if (cmd.includes("wake up")) {
-        sleepMode = false;
-        speak("I am awake sir");
-    }
-
-    return;
-}
-
-if (cmd.includes("hey jarvis")) {
-  jarvisAwake = true;
-  speak("Yes Dhanush, how can I help you?");
-  return;
-}
-
-if (cmd.includes("open chat gpt") || cmd.includes("open chatgpt")) {
-  speak("Opening ChatGPT sir.");
-  window.open("https://chatgpt.com", "_blank");
-  return;
-}
-
-if (cmd.includes("open google")) {
-  speak("Opening Google sir.");
-  window.open("https://google.com", "_blank");
-  jarvisAwake = false;
-}
-
-if (cmd.includes("open youtube")) {
-  speak("Opening YouTube sir.");
-  window.open("https://youtube.com", "_blank");
-  jarvisAwake = false;
-}
-
-  console.log("You said:", command);
-
-  try {
-    await apiFetch("/api/logs", {
-      method: "POST",
-      body: JSON.stringify({
-        message: `Voice Command: ${command}`,
-        source: "user",
-      }),
-    });
-  } catch (err) {
-    console.error(err);
-  }
-};
-
-recognition.onerror = (event) => {
-  console.error("Speech Recognition Error:", event.error);
-};
-
-let micEnabled = true;
-let sleepMode = false;
-let jarvisAwake = false;
-
+/* ─────────────────────────── Consent-first wake word ─────────────────────────── */
+const micBtn = document.getElementById("micBtn");
 const micToggleBtn = document.getElementById("micToggleBtn");
+const voiceStatus = document.getElementById("voiceStatus");
+const voiceConsentPanel = document.getElementById("voiceConsentPanel");
+const voiceActionPanel = document.getElementById("voiceActionPanel");
+const voiceActionTitle = document.getElementById("voiceActionTitle");
+const voiceActionDescription = document.getElementById("voiceActionDescription");
 
-micToggleBtn.addEventListener("click", () => {
+function setVoiceStatus(text) {
+  voiceStatus.textContent = text;
+  micBtn.title = text;
+  micToggleBtn.title = text;
+  micToggleBtn.textContent = voiceEnabled ? "🎤 ON" : "🎤 OFF";
+  micToggleBtn.classList.toggle("off", !voiceEnabled);
+}
 
-    if (micEnabled) {
-        micEnabled = false;
-        recognition.stop();
+function startRecognition() {
+  if (!recognition || !voiceEnabled) return;
+  try { recognition.start(); } catch { /* Recognition is already starting. */ }
+}
 
-        console.log("Mic turned OFF");
+async function disableWakeWord() {
+  voiceEnabled = false;
+  jarvisAwake = false;
+  await desktopVoice.setVoiceConsent(false);
+  recognition?.stop();
+  setVoiceStatus("MIC OFF — CLICK TO ENABLE");
+}
 
-        micToggleBtn.innerText = "🔇";
-        micToggleBtn.classList.add("off");
-    }
-     else {
-        micEnabled = true;
-        recognition.start();
+async function enableWakeWord() {
+  if (!recognition) {
+    setVoiceStatus("SPEECH RECOGNITION UNSUPPORTED");
+    toast("Speech recognition is unavailable in this browser.");
+    return;
+  }
+  try {
+    await desktopVoice.setVoiceConsent(true);
+    voiceEnabled = true;
+    jarvisAwake = false;
+    voiceConsentPanel.hidden = true;
+    setVoiceStatus("WAKE WORD MODE — ASLEEP");
+    startRecognition();
+  } catch {
+    await disableWakeWord();
+    toast("Microphone permission was not granted.");
+  }
+}
 
-        micToggleBtn.innerText = "🎤";
-        micToggleBtn.classList.remove("off");
-    }
+function requestVoiceAction(title, description, action) {
+  pendingVoiceAction = action;
+  voiceActionTitle.textContent = title;
+  voiceActionDescription.textContent = description;
+  voiceActionPanel.hidden = false;
+}
 
+function queueYouTubeSearch(query) {
+  const url = new URL("https://www.youtube.com/results");
+  if (query) url.searchParams.set("search_query", query);
+  requestVoiceAction(
+    "Open YouTube?",
+    query ? `Open YouTube search results for “${query}”? You choose any video and playback manually.` : "Open YouTube in your default browser?",
+    () => desktopVoice.openYouTube(url.toString())
+  );
+  speak("I can open YouTube after you approve it on screen, sir.");
+}
+
+async function handleVoiceTranscript(transcript) {
+  const command = VoiceCommands.parseVoiceCommand(transcript);
+  if (command.type === "wake") {
+    jarvisAwake = true;
+    setVoiceStatus("WAKE WORD MODE — AWAKE");
+    speak(`Hello sir. ${VoiceCommands.greetingForHour(new Date().getHours())}. How can I help you?`);
+    return;
+  }
+  if (command.type === "sleep") {
+    jarvisAwake = false;
+    setVoiceStatus("WAKE WORD MODE — ASLEEP");
+    speak("Going to sleep, sir. Say Hey JARVIS wake up when you need me.");
+    return;
+  }
+  if (!jarvisAwake) return;
+  if (command.type === "youtube-search") {
+    queueYouTubeSearch(command.query);
+    return;
+  }
+  speak("I heard you, sir. That action is not enabled yet and will require a separate permission-controlled skill.");
+}
+
+function toggleWakeWordMode() {
+  if (voiceEnabled) disableWakeWord();
+  else voiceConsentPanel.hidden = false;
+}
+
+micBtn.addEventListener("click", toggleWakeWordMode);
+micToggleBtn.addEventListener("click", toggleWakeWordMode);
+document.getElementById("voiceEnableBtn").addEventListener("click", enableWakeWord);
+document.getElementById("voiceCancelBtn").addEventListener("click", () => { voiceConsentPanel.hidden = true; });
+document.getElementById("voiceActionApprove").addEventListener("click", async () => {
+  const action = pendingVoiceAction;
+  pendingVoiceAction = null;
+  voiceActionPanel.hidden = true;
+  if (!action) return;
+  try { await action(); toast("Opened in your default browser."); } catch { toast("The approved action could not be opened."); }
+});
+document.getElementById("voiceActionCancel").addEventListener("click", () => {
+  pendingVoiceAction = null;
+  voiceActionPanel.hidden = true;
+  speak("Cancelled, sir.");
 });
 
-recognition.onend = () => {
-
-    if (!micEnabled) {
-        console.log("Mic disabled");
-        return;
-    }
-
-    console.log("Restarting listening...");
-
-    setTimeout(() => {
-        recognition.start();
-    }, 500);
-
-};
+if (recognition) {
+  recognition.onstart = () => setVoiceStatus(jarvisAwake ? "WAKE WORD MODE — AWAKE" : "WAKE WORD MODE — ASLEEP");
+  recognition.onresult = (event) => {
+    const lastResult = event.results[event.results.length - 1];
+    if (lastResult?.isFinal) handleVoiceTranscript(lastResult[0].transcript);
+  };
+  recognition.onerror = (event) => {
+    if (["not-allowed", "service-not-allowed"].includes(event.error)) disableWakeWord();
+    else toast(`Voice recognition error: ${event.error}`);
+  };
+  recognition.onend = () => {
+    if (voiceEnabled) setTimeout(startRecognition, 300);
+  };
+} else {
+  setVoiceStatus("SPEECH RECOGNITION UNSUPPORTED");
+}

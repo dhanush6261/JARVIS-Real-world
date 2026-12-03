@@ -1,12 +1,13 @@
 const path = require("path");
 const { once } = require("node:events");
-const { app, BrowserWindow, ipcMain, session } = require("electron");
+const { app, BrowserWindow, ipcMain, session, shell } = require("electron");
 const { startServer } = require("../backend/server");
 const { IPC_CHANNELS, createAppInfo } = require("./ipc");
 const { LOCAL_DASHBOARD_ORIGIN, isAllowedNavigation } = require("./security");
 
 let mainWindow;
 let backendServer;
+let voiceConsentEnabled = false;
 
 function getPort() {
   const configured = Number(process.env.JARVIS_PORT || 3000);
@@ -52,10 +53,22 @@ async function startBackend(port) {
   if (error) throw error;
 }
 
-function denyRendererPermissions() {
-  const deny = (_webContents, _permission, callback) => callback(false);
-  session.defaultSession.setPermissionRequestHandler(deny);
-  session.defaultSession.setPermissionCheckHandler(() => false);
+function configureRendererPermissions() {
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+    callback(permission === "media" && voiceConsentEnabled && webContents === mainWindow?.webContents);
+  });
+  session.defaultSession.setPermissionCheckHandler((webContents, permission) => (
+    permission === "media" && voiceConsentEnabled && webContents === mainWindow?.webContents
+  ));
+}
+
+function isAllowedYouTubeUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && ["youtube.com", "www.youtube.com"].includes(url.hostname);
+  } catch {
+    return false;
+  }
 }
 
 function registerIpcHandlers(port) {
@@ -66,10 +79,20 @@ function registerIpcHandlers(port) {
 
     return createAppInfo({ version: app.getVersion(), platform: process.platform });
   });
+  ipcMain.handle(IPC_CHANNELS.VOICE_CONSENT, (event, enabled) => {
+    if (event.sender !== mainWindow?.webContents || typeof enabled !== "boolean") throw new Error("Voice consent denied");
+    voiceConsentEnabled = enabled;
+    return { enabled: voiceConsentEnabled };
+  });
+  ipcMain.handle(IPC_CHANNELS.OPEN_YOUTUBE, async (event, url) => {
+    if (event.sender !== mainWindow?.webContents || !isAllowedYouTubeUrl(url)) throw new Error("External navigation denied");
+    await shell.openExternal(url);
+    return { opened: true };
+  });
 }
 
 app.whenReady().then(async () => {
-  denyRendererPermissions();
+  configureRendererPermissions();
   const port = getPort();
   await startBackend(port);
   registerIpcHandlers(port);
@@ -87,5 +110,7 @@ app.on("window-all-closed", () => app.quit());
 
 app.on("before-quit", () => {
   ipcMain.removeHandler(IPC_CHANNELS.APP_INFO);
+  ipcMain.removeHandler(IPC_CHANNELS.VOICE_CONSENT);
+  ipcMain.removeHandler(IPC_CHANNELS.OPEN_YOUTUBE);
   if (backendServer?.listening) backendServer.close();
 });

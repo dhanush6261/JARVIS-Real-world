@@ -134,3 +134,9 @@ Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware 
 - Added persisted Eco, Standard, and Cloud-Assisted performance policies with resource-aware local-chat admission checks.
 - Eco accepts one verified small local model; Standard and Cloud-Assisted verify installed model bytes and total/free RAM before allowing a larger local model.
 - Cloud-Assisted is a visible policy selection only: it does not configure a provider, send data, or enable cloud AI.
+
+## T11 completion notes
+
+- Removed automatic microphone activation at startup and added an explicit Wake Word Mode consent control.
+- Wake Word Mode supports wake, sleep, time-aware greetings, and approval-gated YouTube search requests.
+- File, Windows, and arbitrary external actions remain unavailable; the app exposes no file IPC surface.
