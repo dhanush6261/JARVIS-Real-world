@@ -22,7 +22,7 @@
 - [x] T15 Add privacy-controlled short-term and persistent memory.
 - [x] T18 Implement a sequential, cancellable task planner and executor.
 - [x] T22 Enforce per-task resource budgets and permissions.
-- [ ] T24 Add a visible, approval-gated browser task workspace.
+- [x] T24 Add a visible, approval-gated browser task workspace.
 - [ ] T32 Drive the HUD from real task, model, and system state.
 - [ ] T34 Establish automated tests, linting, and CI checks.
 - [ ] T35 Validate low-RAM responsiveness and graceful degradation.

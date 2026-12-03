@@ -24,6 +24,7 @@ const recognition = SpeechRecognition ? new SpeechRecognition() : null;
 const desktopVoice = window.jarvisDesktop || {
   setVoiceConsent: async (enabled) => ({ enabled }),
   openYouTube: async () => { throw new Error("YouTube opening is available only in the desktop app."); },
+  openBrowserWorkspace: async () => { throw new Error("Browser workspace is available only in the desktop app."); },
 };
 let voiceEnabled = false;
 let jarvisAwake = false;
@@ -365,11 +366,10 @@ async function loadQuickAccess() {
     const list = document.getElementById("quickAccessList");
     list.innerHTML = "";
     items.forEach(item => {
-      const a = document.createElement("a");
+      const a = document.createElement("button");
       a.className = "qa-icon";
-      a.href = item.url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
+      a.type = "button";
+      a.title = `Request approval to open ${item.name} in the visible workspace`;
 
       const circle = document.createElement("div");
       circle.className = "circle";
@@ -382,10 +382,36 @@ async function loadQuickAccess() {
       a.appendChild(circle);
       a.appendChild(lbl);
       list.appendChild(a);
+      a.addEventListener("click", () => requestBrowserWorkspace(item));
     });
   } catch { /* silently fail */ }
 }
 loadQuickAccess();
+
+/* ───────────────────── Visible browser workspace ───────────────────── */
+let pendingBrowserWorkspace = null;
+const browserWorkspacePanel = document.getElementById("browserWorkspacePanel");
+const browserWorkspaceDescription = document.getElementById("browserWorkspaceDescription");
+const BROWSER_WORKSPACE_HOSTS = new Set(["youtube.com", "www.youtube.com", "google.com", "www.google.com", "maps.google.com"]);
+
+async function requestBrowserWorkspace(item) {
+  try {
+    const url = new URL(item.url);
+    if (url.protocol !== "https:" || !BROWSER_WORKSPACE_HOSTS.has(url.hostname)) {
+      toast("This shortcut needs the upcoming sensitive-browser controls.");
+      return;
+    }
+  } catch { return; }
+  try {
+    const request = await apiFetch("/api/permissions/requests", {
+      method: "POST",
+      body: JSON.stringify({ capability: "browser", operation: `Browse ${item.url}` }),
+    });
+    pendingBrowserWorkspace = { item, request };
+    browserWorkspaceDescription.textContent = `Open ${item.name} in JARVIS's visible browser workspace? It stays inside the desktop window and can be closed with Esc.`;
+    browserWorkspacePanel.hidden = false;
+  } catch { toast("Could not prepare the browser approval request."); }
+}
 
 /* ─────────────────────────── Logs ─────────────────────────── */
 const MAX_LOG_ROWS = 20;
@@ -563,6 +589,23 @@ document.getElementById("voiceActionCancel").addEventListener("click", () => {
   pendingVoiceAction = null;
   voiceActionPanel.hidden = true;
   speak("Cancelled, sir.");
+});
+document.getElementById("browserWorkspaceApprove").addEventListener("click", async () => {
+  const pending = pendingBrowserWorkspace;
+  pendingBrowserWorkspace = null;
+  browserWorkspacePanel.hidden = true;
+  if (!pending) return;
+  try {
+    await apiFetch(`/api/permissions/requests/${pending.request.id}/approve`, { method: "POST" });
+    await desktopVoice.openBrowserWorkspace(pending.item.url, pending.request.id);
+  } catch { toast("The browser workspace could not be opened."); }
+});
+document.getElementById("browserWorkspaceCancel").addEventListener("click", async () => {
+  const pending = pendingBrowserWorkspace;
+  pendingBrowserWorkspace = null;
+  browserWorkspacePanel.hidden = true;
+  if (!pending) return;
+  try { await apiFetch(`/api/permissions/requests/${pending.request.id}/deny`, { method: "POST" }); } catch { /* request expires safely */ }
 });
 
 if (recognition) {
