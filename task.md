@@ -145,3 +145,9 @@ Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware 
 
 - Added local-only, bounded short-term and persistent memory with memory disabled by default.
 - Added explicit enable/disable, inspect, export, delete, and clear operations with audit records that never contain memory content.
+
+## T18 completion notes
+
+- Added a local SQLite-backed typed task planner with bounded `log` and `delay` step types.
+- Plans execute sequentially, can be cancelled while waiting, retain a bounded history, and emit content-free audit records.
+- Windows, file, and browser actions remain excluded until their explicit permission controls are implemented.
