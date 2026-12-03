@@ -23,6 +23,7 @@
 - [x] T18 Implement a sequential, cancellable task planner and executor.
 - [x] T22 Enforce per-task resource budgets and permissions.
 - [x] T24 Add a visible, approval-gated browser task workspace.
+- [x] T25 Add one-time browser approvals and injection defenses.
 - [ ] T32 Drive the HUD from real task, model, and system state.
 - [ ] T34 Establish automated tests, linting, and CI checks.
 - [ ] T35 Validate low-RAM responsiveness and graceful degradation.

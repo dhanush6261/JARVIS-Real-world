@@ -3,9 +3,16 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { isAllowedNavigation } = require("../electron/security");
 const { IPC_CHANNELS, createAppInfo } = require("../electron/ipc");
+const {
+  canonicalizeWorkspaceTarget,
+  createEphemeralPartition,
+  isAllowedWorkspaceUrl,
+  shouldBlockBrowserRequest,
+} = require("../electron/browserSecurity");
 
 const mainSource = fs.readFileSync(path.join(__dirname, "..", "electron", "main.js"), "utf8");
 const preloadSource = fs.readFileSync(path.join(__dirname, "..", "electron", "preload.js"), "utf8");
+const workspacePreloadSource = fs.readFileSync(path.join(__dirname, "..", "electron", "browserWorkspacePreload.js"), "utf8");
 const appSource = fs.readFileSync(path.join(__dirname, "..", "frontend", "js", "app.js"), "utf8");
 
 assert.equal(isAllowedNavigation("http://127.0.0.1:3000", 3000), true);
@@ -44,10 +51,27 @@ assert.equal(IPC_CHANNELS.OPEN_BROWSER_WORKSPACE, "jarvis:open-browser-workspace
 assert.match(appSource, /let voiceEnabled = false/);
 assert.doesNotMatch(appSource, /window\.open\(/);
 assert.match(mainSource, /BrowserView/);
-assert.match(mainSource, /request\.status !== "approved"/);
-assert.match(mainSource, /request\.capability !== "browser"/);
+assert.match(mainSource, /issueBrowserApprovalToken/);
+assert.match(mainSource, /consumeBrowserApprovalToken/);
 assert.doesNotMatch(mainSource, /mail\.google\.com|keep\.google\.com/);
 assert.match(appSource, /BROWSER_WORKSPACE_HOSTS/);
+assert.match(mainSource, /session\.fromPartition/);
+assert.match(mainSource, /webRequest\.onBeforeRequest/);
+assert.match(mainSource, /will-download/);
+assert.match(mainSource, /will-attach-webview/);
+assert.match(mainSource, /consumeBrowserApprovalToken/);
+assert.match(mainSource, /browserWorkspacePreload\.js/);
+assert.match(workspacePreloadSource, /document\.addEventListener\("submit"/);
+assert.doesNotMatch(workspacePreloadSource, /contextBridge|ipcRenderer|require\(/);
+assert.equal(isAllowedWorkspaceUrl("https://www.youtube.com/results?search_query=jarvis"), true);
+assert.equal(isAllowedWorkspaceUrl("https://mail.google.com"), false);
+assert.equal(isAllowedWorkspaceUrl("http://google.com"), false);
+assert.equal(canonicalizeWorkspaceTarget("https://google.com#untrusted"), "https://google.com/");
+assert.equal(createEphemeralPartition("11111111-1111-4111-8111-111111111111"), "temp:jarvis-browser-11111111-1111-4111-8111-111111111111");
+assert.equal(shouldBlockBrowserRequest({ resourceType: "mainFrame", method: "GET", url: "https://maps.google.com" }), false);
+assert.equal(shouldBlockBrowserRequest({ resourceType: "mainFrame", method: "GET", url: "https://evil.example" }), true);
+assert.equal(shouldBlockBrowserRequest({ resourceType: "xmlhttprequest", method: "POST", url: "https://youtube.com/comment" }), true);
+assert.equal(shouldBlockBrowserRequest({ resourceType: "webSocket", method: "GET", url: "wss://youtube.com/socket" }), true);
 assert.doesNotMatch(appSource, /window\.addEventListener\("load", \(\) => \{\s*recognition\.start\(\)/);
 
 console.log("Electron shell security checks passed.");

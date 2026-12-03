@@ -401,6 +401,7 @@ async function requestBrowserWorkspace(item) {
       toast("This shortcut needs the upcoming sensitive-browser controls.");
       return;
     }
+    item = { ...item, url: url.toString() };
   } catch { return; }
   try {
     const request = await apiFetch("/api/permissions/requests", {

@@ -4,7 +4,18 @@ const { app, BrowserView, BrowserWindow, ipcMain, session, shell } = require("el
 const { startServer } = require("../backend/server");
 const { IPC_CHANNELS, createAppInfo } = require("./ipc");
 const { LOCAL_DASHBOARD_ORIGIN, isAllowedNavigation } = require("./security");
-const { getRequest } = require("../backend/routes/permissions");
+const {
+  BROWSER_ACTION,
+  consumeBrowserApprovalToken,
+  issueBrowserApprovalToken,
+} = require("../backend/routes/permissions");
+const {
+  canonicalizeWorkspaceTarget,
+  createBrowserSessionId,
+  createEphemeralPartition,
+  isAllowedWorkspaceUrl,
+  shouldBlockBrowserRequest,
+} = require("./browserSecurity");
 
 let mainWindow;
 let backendServer;
@@ -50,14 +61,19 @@ function createWindow(port) {
 function resizeBrowserWorkspace() {
   if (!browserWorkspace || !mainWindow) return;
   const [width, height] = mainWindow.getContentSize();
-  browserWorkspace.setBounds({ x: 14, y: 58, width: Math.max(1, width - 28), height: Math.max(1, height - 72) });
+  browserWorkspace.view.setBounds({ x: 14, y: 58, width: Math.max(1, width - 28), height: Math.max(1, height - 72) });
 }
 
 function closeBrowserWorkspace() {
   if (!browserWorkspace || !mainWindow) return;
-  mainWindow.removeBrowserView(browserWorkspace);
-  browserWorkspace.webContents.close();
+  const workspace = browserWorkspace;
   browserWorkspace = undefined;
+  mainWindow.removeBrowserView(workspace.view);
+  workspace.view.webContents.close();
+  void Promise.allSettled([
+    workspace.session.clearStorageData(),
+    workspace.session.clearCache(),
+  ]);
 }
 
 async function startBackend(port) {
@@ -87,28 +103,35 @@ function isAllowedYouTubeUrl(value) {
   }
 }
 
-function isAllowedWorkspaceUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && ["youtube.com", "www.youtube.com", "google.com", "www.google.com", "maps.google.com"].includes(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
-function openBrowserWorkspace(url) {
+function openBrowserWorkspace(url, sessionId) {
   closeBrowserWorkspace();
-  browserWorkspace = new BrowserView({ webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true } });
-  browserWorkspace.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  browserWorkspace.webContents.on("will-navigate", (event, target) => {
+  const workspaceSession = session.fromPartition(createEphemeralPartition(sessionId));
+  workspaceSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
+  workspaceSession.setPermissionCheckHandler(() => false);
+  workspaceSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: shouldBlockBrowserRequest(details) }));
+  workspaceSession.on("will-download", (_event, item) => item.cancel());
+  const view = new BrowserView({
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      partition: createEphemeralPartition(sessionId),
+      preload: path.join(__dirname, "browserWorkspacePreload.js"),
+    },
+  });
+  view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  view.webContents.on("will-attach-webview", (event) => event.preventDefault());
+  view.webContents.on("will-navigate", (event, target) => {
     if (!isAllowedWorkspaceUrl(target)) event.preventDefault();
   });
-  browserWorkspace.webContents.on("before-input-event", (_event, input) => {
+  view.webContents.on("before-input-event", (_event, input) => {
     if (input.type === "keyDown" && input.key === "Escape") closeBrowserWorkspace();
   });
-  mainWindow.addBrowserView(browserWorkspace);
+  browserWorkspace = { view, session: workspaceSession, sessionId };
+  mainWindow.addBrowserView(view);
   resizeBrowserWorkspace();
-  return browserWorkspace.webContents.loadURL(url);
+  return view.webContents.loadURL(url);
 }
 
 function registerIpcHandlers(port) {
@@ -131,9 +154,11 @@ function registerIpcHandlers(port) {
   });
   ipcMain.handle(IPC_CHANNELS.OPEN_BROWSER_WORKSPACE, async (event, url, permissionRequestId) => {
     if (event.sender !== mainWindow?.webContents || typeof permissionRequestId !== "string" || !isAllowedWorkspaceUrl(url)) throw new Error("Browser workspace denied");
-    const request = getRequest(permissionRequestId);
-    if (!request || request.status !== "approved" || request.capability !== "browser" || request.operation !== `Browse ${url}`) throw new Error("Browser permission was not approved");
-    await openBrowserWorkspace(url);
+    const target = canonicalizeWorkspaceTarget(url);
+    const sessionId = createBrowserSessionId();
+    const { token } = issueBrowserApprovalToken({ requestId: permissionRequestId, action: BROWSER_ACTION, target, sessionId });
+    consumeBrowserApprovalToken({ token, action: BROWSER_ACTION, target, sessionId });
+    await openBrowserWorkspace(target, sessionId);
     return { opened: true };
   });
 }

@@ -163,3 +163,11 @@ Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware 
 - Added a visible Electron browser workspace for approved public quick-access sites, with the native cursor visible throughout.
 - Opening a workspace requires a matching, approved browser permission request; only the fixed HTTPS quick-access host allowlist is accepted.
 - New windows and navigation to non-allowlisted hosts are denied. The user closes the workspace with Escape.
+
+## T25 completion notes
+
+- Browser workspace approval is now a cryptographically random, short-lived, single-use token bound to the exact canonical target, `open-browser-workspace` action, and an Electron-generated session ID.
+- Approved requests expire, revoked requests revoke issued tokens, and consumed or mismatched tokens cannot be replayed.
+- Each workspace uses an isolated in-memory Electron `temp:` session and clears its storage/cache when closed; no JARVIS IPC bridge is exposed to website content.
+- Website instructions are treated as untrusted data. Popups, downloads, webviews, non-allowlisted main-frame navigation, WebSockets, non-read network requests, and HTML form submission paths are denied by default.
+- Sensitive browser actions—including uploads, payments, messages, external posts, and form submissions—remain unavailable in this slice. A future task must present the exact action and target for a new explicit user approval before any such capability is introduced.
