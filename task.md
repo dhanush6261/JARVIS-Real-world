@@ -166,7 +166,7 @@ Expected initial MVP duration: 11-18 weeks for one developer. Advanced hardware 
 
 ## T25 completion notes
 
-- Browser workspace approval is now a cryptographically random, short-lived, single-use token bound to the exact canonical target, `open-browser-workspace` action, and an Electron-generated session ID.
+- Browser workspace approval is now a cryptographically random, short-lived, single-use token bound to the exact canonical target, `open-browser-workspace` action, and an Electron-generated session ID. The top-level workspace frame may load only that approved target; another destination requires a new approval.
 - Approved requests expire, revoked requests revoke issued tokens, and consumed or mismatched tokens cannot be replayed.
 - Each workspace uses an isolated in-memory Electron `temp:` session and clears its storage/cache when closed; no JARVIS IPC bridge is exposed to website content.
 - Website instructions are treated as untrusted data. Popups, downloads, webviews, non-allowlisted main-frame navigation, WebSockets, non-read network requests, and HTML form submission paths are denied by default.

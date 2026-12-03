@@ -51,6 +51,7 @@ async function run() {
     await fetch(`${base}/requests/${reusable.id}/approve`, { method: "POST" });
     const binding = { requestId: reusable.id, action: BROWSER_ACTION, target: TARGET, sessionId: "session-reuse" };
     const issued = issueBrowserApprovalToken(binding);
+    assert.throws(() => consumeBrowserApprovalToken({ token: issued.token, action: BROWSER_ACTION, target: "https://www.youtube.com/results?search_query=other", sessionId: binding.sessionId }), /denied/);
     assert.throws(() => consumeBrowserApprovalToken({ token: issued.token, action: BROWSER_ACTION, target: TARGET, sessionId: "wrong-session" }), /denied/);
     assert.deepEqual(consumeBrowserApprovalToken({ token: issued.token, action: BROWSER_ACTION, target: TARGET, sessionId: binding.sessionId }), {
       requestId: reusable.id, target: TARGET, sessionId: binding.sessionId,

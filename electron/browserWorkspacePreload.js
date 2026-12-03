@@ -1,17 +1,14 @@
-// Untrusted websites receive no JARVIS bridge. This isolated preload only
-// blocks HTML form submission paths; mutation network requests are separately
-// denied in the Electron main process.
-window.addEventListener("DOMContentLoaded", () => {
-  document.addEventListener("submit", (event) => {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  }, true);
+// Untrusted websites receive no JARVIS bridge. Install these capture-phase
+// guards immediately rather than waiting for the document-ready event, so site scripts
+// cannot submit a form before the listeners exist. Mutation requests are also
+// denied in Electron's main process, including top-level POST navigation.
+function blockFormSubmission(event) {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
 
-  document.addEventListener("click", (event) => {
-    const submitter = event.target?.closest?.('button[type="submit"], input[type="submit"], input[type="image"]');
-    if (submitter) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
-  }, true);
-});
+document.addEventListener("submit", blockFormSubmission, true);
+document.addEventListener("click", (event) => {
+  const submitter = event.target?.closest?.('button[type="submit"], input[type="submit"], input[type="image"]');
+  if (submitter) blockFormSubmission(event);
+}, true);

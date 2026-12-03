@@ -28,6 +28,14 @@ function isAllowedWorkspaceUrl(value) {
   }
 }
 
+function isApprovedWorkspaceTarget(value, approvedTarget) {
+  try {
+    return canonicalizeWorkspaceTarget(value) === approvedTarget;
+  } catch {
+    return false;
+  }
+}
+
 function createBrowserSessionId() {
   return crypto.randomUUID();
 }
@@ -39,17 +47,25 @@ function createEphemeralPartition(sessionId) {
   return `temp:jarvis-browser-${sessionId}`;
 }
 
-function shouldBlockBrowserRequest(details) {
+function shouldBlockBrowserRequest(details, approvedTarget) {
   if (!details || typeof details !== "object") return true;
-  if (details.resourceType === "mainFrame") return !isAllowedWorkspaceUrl(details.url);
+  // Check the method before the top-level URL.  A form can target an
+  // allowlisted host, but it must not turn that host into an exception for a
+  // state-changing main-frame POST/PUT/etc. request.
+  if (details.method !== "GET" && details.method !== "HEAD") return true;
+  // The one-time approval is for one canonical top-level target, not every
+  // page on an otherwise allowed host. This blocks GET-form and link-based
+  // transitions to an unapproved sensitive endpoint.
+  if (details.resourceType === "mainFrame") return !isApprovedWorkspaceTarget(details.url, approvedTarget);
   if (details.resourceType === "webSocket") return true;
-  return details.method !== "GET" && details.method !== "HEAD";
+  return false;
 }
 
 module.exports = {
   WORKSPACE_HOSTS,
   canonicalizeWorkspaceTarget,
   isAllowedWorkspaceUrl,
+  isApprovedWorkspaceTarget,
   createBrowserSessionId,
   createEphemeralPartition,
   shouldBlockBrowserRequest,

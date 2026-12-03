@@ -13,6 +13,7 @@ const {
   canonicalizeWorkspaceTarget,
   createBrowserSessionId,
   createEphemeralPartition,
+  isApprovedWorkspaceTarget,
   isAllowedWorkspaceUrl,
   shouldBlockBrowserRequest,
 } = require("./browserSecurity");
@@ -108,7 +109,7 @@ function openBrowserWorkspace(url, sessionId) {
   const workspaceSession = session.fromPartition(createEphemeralPartition(sessionId));
   workspaceSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
   workspaceSession.setPermissionCheckHandler(() => false);
-  workspaceSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: shouldBlockBrowserRequest(details) }));
+  workspaceSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: shouldBlockBrowserRequest(details, url) }));
   workspaceSession.on("will-download", (_event, item) => item.cancel());
   const view = new BrowserView({
     webPreferences: {
@@ -123,7 +124,7 @@ function openBrowserWorkspace(url, sessionId) {
   view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   view.webContents.on("will-attach-webview", (event) => event.preventDefault());
   view.webContents.on("will-navigate", (event, target) => {
-    if (!isAllowedWorkspaceUrl(target)) event.preventDefault();
+    if (!isApprovedWorkspaceTarget(target, url)) event.preventDefault();
   });
   view.webContents.on("before-input-event", (_event, input) => {
     if (input.type === "keyDown" && input.key === "Escape") closeBrowserWorkspace();
