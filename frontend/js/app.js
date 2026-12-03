@@ -456,6 +456,7 @@ connectSSE();
 
 /* ─────────────────────────── Consent-first wake word ─────────────────────────── */
 const micBtn = document.getElementById("micBtn");
+const micToggleBtn = document.getElementById("micToggleBtn");
 const voiceStatus = document.getElementById("voiceStatus");
 const voiceConsentPanel = document.getElementById("voiceConsentPanel");
 const voiceActionPanel = document.getElementById("voiceActionPanel");
@@ -465,6 +466,9 @@ const voiceActionDescription = document.getElementById("voiceActionDescription")
 function setVoiceStatus(text) {
   voiceStatus.textContent = text;
   micBtn.title = text;
+  micToggleBtn.title = text;
+  micToggleBtn.textContent = voiceEnabled ? "🎤 ON" : "🎤 OFF";
+  micToggleBtn.classList.toggle("off", !voiceEnabled);
 }
 
 function startRecognition() {
@@ -539,10 +543,13 @@ async function handleVoiceTranscript(transcript) {
   speak("I heard you, sir. That action is not enabled yet and will require a separate permission-controlled skill.");
 }
 
-micBtn.addEventListener("click", () => {
+function toggleWakeWordMode() {
   if (voiceEnabled) disableWakeWord();
   else voiceConsentPanel.hidden = false;
-});
+}
+
+micBtn.addEventListener("click", toggleWakeWordMode);
+micToggleBtn.addEventListener("click", toggleWakeWordMode);
 document.getElementById("voiceEnableBtn").addEventListener("click", enableWakeWord);
 document.getElementById("voiceCancelBtn").addEventListener("click", () => { voiceConsentPanel.hidden = true; });
 document.getElementById("voiceActionApprove").addEventListener("click", async () => {
