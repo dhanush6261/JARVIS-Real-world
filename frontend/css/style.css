@@ -445,7 +445,8 @@ svg.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .mod-icon .lbl { font-size: 9.5px; letter-spacing: 1.5px; color: var(--text-dim); font-weight: 600; }
 
 /* quick-access links */
-.qa-icon { display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; text-decoration: none; }
+.qa-icon { display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; text-decoration: none; border: 0; background: transparent; padding: 0; color: inherit; font: inherit; }
+.qa-icon:focus-visible { outline: 1px solid var(--cyan-300); outline-offset: 4px; }
 .qa-icon .circle {
   width: 42px; height: 42px;
   border-radius: 50%;
@@ -525,3 +526,4 @@ svg.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 }
 .voice-consent p { margin: 8px 0 12px; color: var(--text-dim); font-size: 14px; }
 .voice-consent button { margin-right: 8px; padding: 8px 10px; border: 1px solid var(--cyan-300); background: #0b2a3a; color: var(--white-hot); cursor: pointer; }
+.voice-consent small { display: block; margin-top: 10px; color: var(--cyan-300); }

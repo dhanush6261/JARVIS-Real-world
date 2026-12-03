@@ -30,6 +30,7 @@ assert.match(preloadSource, /contextBridge\.exposeInMainWorld\("jarvisDesktop", 
 assert.match(preloadSource, /ipcRenderer\.invoke\(APP_INFO_CHANNEL\)/);
 assert.match(preloadSource, /ipcRenderer\.invoke\(VOICE_CONSENT_CHANNEL/);
 assert.match(preloadSource, /ipcRenderer\.invoke\(OPEN_YOUTUBE_CHANNEL/);
+assert.match(preloadSource, /ipcRenderer\.invoke\(OPEN_BROWSER_WORKSPACE_CHANNEL/);
 assert.doesNotMatch(preloadSource, /ipcRenderer\.(send|on|removeListener)/);
 assert.deepEqual(createAppInfo({ version: "0.1.0", platform: "win32" }), {
   version: "0.1.0",
@@ -39,8 +40,14 @@ assert.deepEqual(createAppInfo({ version: "0.1.0", platform: "win32" }), {
 assert.equal(IPC_CHANNELS.APP_INFO, "jarvis:app-info");
 assert.equal(IPC_CHANNELS.VOICE_CONSENT, "jarvis:voice-consent");
 assert.equal(IPC_CHANNELS.OPEN_YOUTUBE, "jarvis:open-youtube");
+assert.equal(IPC_CHANNELS.OPEN_BROWSER_WORKSPACE, "jarvis:open-browser-workspace");
 assert.match(appSource, /let voiceEnabled = false/);
 assert.doesNotMatch(appSource, /window\.open\(/);
+assert.match(mainSource, /BrowserView/);
+assert.match(mainSource, /request\.status !== "approved"/);
+assert.match(mainSource, /request\.capability !== "browser"/);
+assert.doesNotMatch(mainSource, /mail\.google\.com|keep\.google\.com/);
+assert.match(appSource, /BROWSER_WORKSPACE_HOSTS/);
 assert.doesNotMatch(appSource, /window\.addEventListener\("load", \(\) => \{\s*recognition\.start\(\)/);
 
 console.log("Electron shell security checks passed.");
