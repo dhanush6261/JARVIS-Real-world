@@ -18,6 +18,7 @@ const { createMemoryRouter } = require("./routes/memory");
 const { createProvidersRouter } = require("./routes/providers");
 const { createChatRouter } = require("./routes/chat");
 const { createPerformanceRouter } = require("./routes/performance");
+const { createTasksRouter } = require("./routes/tasks");
 
 const PORT = process.env.PORT || 3000;
 const HOST = "127.0.0.1";
@@ -71,6 +72,7 @@ function createApp() {
   app.use("/api/providers", createProvidersRouter());
   app.use("/api/performance", createPerformanceRouter());
   app.use("/api/chat", createChatRouter());
+  app.use("/api/tasks", createTasksRouter());
 
   app.get("/api/health", (req, res) => {
     res.json({ ok: true, service: "jarvis-backend", time: new Date().toISOString() });

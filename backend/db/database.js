@@ -77,6 +77,29 @@ db.exec(`
     expires_at  TEXT
   );
 
+  CREATE TABLE IF NOT EXISTS task_plans (
+    id             TEXT PRIMARY KEY,
+    title          TEXT NOT NULL,
+    status         TEXT NOT NULL CHECK (status IN ('draft', 'running', 'completed', 'cancelled', 'failed')),
+    created_at     TEXT NOT NULL,
+    started_at     TEXT,
+    completed_at   TEXT,
+    failure_reason TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS task_steps (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    plan_id      TEXT NOT NULL,
+    step_index   INTEGER NOT NULL,
+    type         TEXT NOT NULL CHECK (type IN ('log', 'delay')),
+    payload      TEXT NOT NULL,
+    status       TEXT NOT NULL CHECK (status IN ('pending', 'running', 'completed', 'cancelled', 'failed')),
+    started_at   TEXT,
+    completed_at TEXT,
+    FOREIGN KEY (plan_id) REFERENCES task_plans(id) ON DELETE CASCADE,
+    UNIQUE (plan_id, step_index)
+  );
+
   CREATE TABLE IF NOT EXISTS weather_cache (
     id          INTEGER PRIMARY KEY CHECK (id = 1),
     temp_c      REAL,
@@ -88,6 +111,8 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_logs_created_at ON logs (created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_memories_scope_created_at ON memories (scope, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_task_plans_created_at ON task_plans (created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_task_steps_plan_index ON task_steps (plan_id, step_index ASC);
 `);
 
 // ----------------------------- seed data ------------------------------------
