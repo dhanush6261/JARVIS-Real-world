@@ -488,26 +488,18 @@ svg.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 }
 @keyframes toastIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: none; } }
 
-.mic-toggle {
+.voice-consent {
   position: fixed;
-  bottom: 20px;
   right: 20px;
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  border: none;
-  cursor: pointer;
-
-  background: #00d9ff;
-  color: black;
-  font-weight: bold;
-
-  box-shadow: 0 0 15px #00d9ff;
+  bottom: 20px;
   z-index: 9999;
+  max-width: 340px;
+  padding: 16px;
+  color: var(--white-hot);
+  background: rgba(5, 20, 32, .96);
+  border: 1px solid var(--cyan-300);
+  box-shadow: var(--glow-md);
+  font-family: var(--font-body);
 }
-
-.mic-toggle.off {
-  background: red;
-  color: white;
-  box-shadow: 0 0 15px red;
-}   
+.voice-consent p { margin: 8px 0 12px; color: var(--text-dim); font-size: 14px; }
+.voice-consent button { margin-right: 8px; padding: 8px 10px; border: 1px solid var(--cyan-300); background: #0b2a3a; color: var(--white-hot); cursor: pointer; }

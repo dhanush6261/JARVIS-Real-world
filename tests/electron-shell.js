@@ -6,6 +6,7 @@ const { IPC_CHANNELS, createAppInfo } = require("../electron/ipc");
 
 const mainSource = fs.readFileSync(path.join(__dirname, "..", "electron", "main.js"), "utf8");
 const preloadSource = fs.readFileSync(path.join(__dirname, "..", "electron", "preload.js"), "utf8");
+const appSource = fs.readFileSync(path.join(__dirname, "..", "frontend", "js", "app.js"), "utf8");
 
 assert.equal(isAllowedNavigation("http://127.0.0.1:3000", 3000), true);
 assert.equal(isAllowedNavigation("http://127.0.0.1:4000", 3000), false);
@@ -15,7 +16,8 @@ assert.equal(isAllowedNavigation("file:///C:/Windows/System32", 3000), false);
 assert.match(mainSource, /contextIsolation:\s*true/);
 assert.match(mainSource, /sandbox:\s*true/);
 assert.match(mainSource, /nodeIntegration:\s*false/);
-assert.match(mainSource, /setPermissionRequestHandler/);
+assert.match(mainSource, /configureRendererPermissions/);
+assert.match(mainSource, /permission === "media" && voiceConsentEnabled/);
 assert.match(mainSource, /setWindowOpenHandler/);
 assert.match(mainSource, /await startBackend\(port\)/);
 assert.match(mainSource, /ipcMain\.handle\(IPC_CHANNELS\.APP_INFO/);
@@ -26,6 +28,8 @@ assert.ok(
 );
 assert.match(preloadSource, /contextBridge\.exposeInMainWorld\("jarvisDesktop", desktopApi\)/);
 assert.match(preloadSource, /ipcRenderer\.invoke\(APP_INFO_CHANNEL\)/);
+assert.match(preloadSource, /ipcRenderer\.invoke\(VOICE_CONSENT_CHANNEL/);
+assert.match(preloadSource, /ipcRenderer\.invoke\(OPEN_YOUTUBE_CHANNEL/);
 assert.doesNotMatch(preloadSource, /ipcRenderer\.(send|on|removeListener)/);
 assert.deepEqual(createAppInfo({ version: "0.1.0", platform: "win32" }), {
   version: "0.1.0",
@@ -33,5 +37,10 @@ assert.deepEqual(createAppInfo({ version: "0.1.0", platform: "win32" }), {
   runtime: "electron",
 });
 assert.equal(IPC_CHANNELS.APP_INFO, "jarvis:app-info");
+assert.equal(IPC_CHANNELS.VOICE_CONSENT, "jarvis:voice-consent");
+assert.equal(IPC_CHANNELS.OPEN_YOUTUBE, "jarvis:open-youtube");
+assert.match(appSource, /let voiceEnabled = false/);
+assert.doesNotMatch(appSource, /window\.open\(/);
+assert.doesNotMatch(appSource, /window\.addEventListener\("load", \(\) => \{\s*recognition\.start\(\)/);
 
 console.log("Electron shell security checks passed.");

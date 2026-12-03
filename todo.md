@@ -18,7 +18,7 @@
 - [x] T08 Add an Ollama-first provider gateway; cloud integrations stay disabled.
 - [x] T09 Implement streaming local conversational Q&A.
 - [x] T10 Add Eco, Standard, and Cloud-Assisted performance modes.
-- [ ] T11 Replace automatic microphone start with explicit push-to-talk consent.
+- [x] T11 Add explicit Wake Word Mode consent, visible mic state, and approval-gated voice actions.
 - [ ] T15 Add privacy-controlled short-term and persistent memory.
 - [ ] T18 Implement a sequential, cancellable task planner and executor.
 - [ ] T22 Enforce per-task resource budgets and permissions.
